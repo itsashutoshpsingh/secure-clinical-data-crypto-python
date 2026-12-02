@@ -4,7 +4,28 @@ SCRCP, the Secure Clinical Research Collaboration Platform.
 
 All 21 functional and security checks pass, and all 10 attack attempts in the suite are refused or detected.
 
-Project page with the architecture diagram, the four role walkthroughs and a live audit-log demo: **https://itsashutoshpsingh.github.io/secure-clinical-data-crypto-python/**
+**Live page:** https://itsashutoshpsingh.github.io/portfolio/live/secure-clinical-data-crypto-python/
+
+![Animated walkthrough of the live page](media/demo.webp)
+
+## How it works
+
+```mermaid
+flowchart LR
+  L["Login<br/>scrypt password hash"] --> R{"RBAC<br/>deny by default"}
+  R -->|allowed| E["Encrypt record<br/>AES-256-GCM"]
+  E --> W["Wrap data key<br/>RSA-4096 OAEP"]
+  W --> S["Sign<br/>RSA-PSS"]
+  S --> DB[("SQLite store")]
+  R -->|denied| AU
+  DB --> AU["Audit log<br/>HMAC-SHA-256 chain"]
+  AU --> V["Verify chain<br/>tampering breaks it"]
+```
+
+## Screenshots
+
+<p><img src="media/desktop.png" alt="Desktop view" width="70%"> <img src="media/phone.png" alt="Phone view" width="24%"></p>
+
 
 ## What it is
 

@@ -1,0 +1,34 @@
+========================================================================
+  AUDITOR SESSION  (carol)
+========================================================================
+$ python -m src.cli data/scrcp_demo.db
+User id: carol
+Password: ***************
+[OK] Logged in as carol (role=auditor)
+
+--- Auditor menu ---
+ 1) Verify a record's signature & integrity
+> 1   (record id: fnd_08350720a4ef)
+[OK] Signature valid. Signed by 'alice' (RSA-PSS / SHA-256)
+
+ 2) Verify the audit-log HMAC chain
+> 2
+[OK] Audit log OK (14 entries verified)
+
+ 1) Try to decrypt a patient record (should be denied)
+> 1   (record id: rec_2ab04c59bf3b)
+[DENY] Role 'auditor' is not authorised for action 'decrypt_research_data'
+
+ 3) Show the audit log (last 8 entries)
+> 3
+  #7   2026-04-26 23:51:49  bob      upload_patient_data    success  rec_1769ad8ef767
+  #8   2026-04-26 23:51:50  alice    login                  success  
+  #9   2026-04-26 23:51:50  alice    decrypt                success  rec_2ab04c59bf3b
+  #10  2026-04-26 23:51:50  alice    publish_finding        success  fnd_08350720a4ef
+  #11  2026-04-26 23:51:50  dave     login                  success  
+  #12  2026-04-26 23:51:50  dave     decrypt                denied   rec_2ab04c59bf3b
+  #13  2026-04-26 23:51:51  carol    login                  success  
+  #14  2026-04-26 23:51:51  carol    verify_record          success  fnd_08350720a4ef
+
+> q   (logout)
+[OK] Logged out carol

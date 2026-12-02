@@ -1,0 +1,28 @@
+========================================================================
+  RESEARCHER SESSION  (alice)
+========================================================================
+$ python -m src.cli data/scrcp_demo.db
+User id: alice
+Password: ******************
+[OK] Logged in as alice (role=researcher)
+
+--- Researcher menu ---
+ 1) Decrypt a record I am authorised to read
+> 1   (record id: rec_2ab04c59bf3b)
+[OK] Decrypted 43 bytes:
+     PATIENT 12345  Dx: Diabetes II  HbA1c: 7.4%
+
+ 2) Publish a signed research finding
+> 2
+Study id: STUDY-001
+Finding title: HbA1c reduction analysis
+Body: HbA1c reduction 0.6 across cohort N=42 (p<0.05)
+Recipients: bob, carol
+[OK] Published finding fnd_08350720a4ef
+     Signed RSA-PSS / SHA-256 (salt=hash length).
+
+> 1   (try to decrypt a record I'm NOT authorised for)
+[DENY] You are not an authorised recipient of this record
+
+> q   (logout)
+[OK] Logged out alice

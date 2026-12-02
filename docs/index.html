@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure Clinical Research Platform: Applied Cryptography in Python</title>
+<meta name="description" content="A Python platform where clinicians encrypt patient data to named researchers, researchers sign findings, and auditors verify both without ever holding a decryption key.">
+<style>
+@font-face { font-family: "Carlito"; src: url("fonts/carlito-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Carlito"; src: url("fonts/carlito-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+:root {
+  --bg: #EEF2FB; --surface: #FFFFFF;
+  --ink: #0F1B4D; --ink-2: #2E3D70; --ink-3: #4E5B86; --line: #C3CDE6;
+  --accent: #1E56D6; --green: #0B7A4B; --burgundy: #8E2B57;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink-2); font: 18px/1.55 "Carlito", Calibri, "Segoe UI", sans-serif; overflow-wrap: break-word; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 12px; z-index: 2; }
+.skip:focus { left: 8px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+header.top { padding: 56px 0 32px; }
+.eyebrow { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; margin: 0 0 8px; }
+h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.08; color: var(--ink); margin: 0 0 14px; }
+h2 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; color: var(--ink); margin: 0 0 10px; }
+h3 { font-size: 21px; color: var(--ink); margin: 0 0 6px; }
+.lead { font-size: 21px; max-width: 760px; margin: 0 0 24px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.facts li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.facts b { display: block; font-size: 30px; color: var(--ink); line-height: 1.1; }
+.links { margin: 20px 0 0; display: flex; flex-wrap: wrap; gap: 10px 20px; }
+section { padding: 36px 0; border-top: 1px solid var(--line); }
+.sub { max-width: 780px; margin: 0 0 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+figure { margin: 0; }
+svg { display: block; width: 100%; height: auto; }
+figcaption { color: var(--ink-3); font-size: 16px; margin-top: 10px; }
+ol.steps { margin: 16px 0 0; padding-left: 24px; }
+ol.steps li { margin: 4px 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+code { font-family: var(--mono); font-size: .86em; }
+pre { margin: 10px 0 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; font: 13.5px/1.5 var(--mono); color: var(--ink); }
+pre .ok { color: var(--green); font-weight: 700; }
+pre .no { color: var(--burgundy); font-weight: 700; }
+pre .cmd { color: var(--accent); }
+.tag { display: inline-block; font-size: 14px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.tag.g { color: var(--green); } .tag.b { color: var(--burgundy); } .tag.a { color: var(--accent); }
+/* demo */
+form.add { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin: 0 0 16px; }
+label { display: flex; flex-direction: column; font-size: 15px; color: var(--ink-3); font-weight: 700; }
+select, input { font: inherit; font-size: 17px; color: var(--ink); background: var(--surface); border: 1px solid var(--ink-3); border-radius: 6px; padding: 6px 8px; min-height: 40px; max-width: 100%; }
+button { font: inherit; font-size: 16px; font-weight: 700; border-radius: 6px; padding: 7px 14px; min-height: 40px; cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: #FFFFFF; }
+button.ghost { background: var(--surface); color: var(--accent); }
+button.danger { background: var(--surface); color: var(--burgundy); border-color: var(--burgundy); }
+button:hover { filter: brightness(.92); }
+.status { margin: 0 0 14px; padding: 12px 14px; border-radius: 8px; border: 2px solid var(--green); background: var(--surface); }
+.status.bad { border-color: var(--burgundy); }
+.status code { font-family: var(--mono); font-size: 15px; color: var(--ink); }
+.status p { margin: 4px 0 0; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--ink-3); font-size: 14px; text-transform: uppercase; letter-spacing: .05em; }
+td.h { font-family: var(--mono); font-size: 13.5px; color: var(--ink-3); }
+tr.broken td { background: #F7EAF0; }
+td .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+td .btns button { font-size: 14px; min-height: 34px; padding: 4px 10px; }
+.updates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.updates p { margin: 6px 0; }
+.src { font-size: 15px; color: var(--ink-3); }
+footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 16px; }
+@media (max-width: 760px) {
+  body { font-size: 17px; }
+  .wrap { padding: 0 16px; }
+  header.top { padding-top: 36px; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table, tbody, caption { display: block; }
+  tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 8px 10px; }
+  tr.broken { background: #F7EAF0; }
+  tr.broken td { background: none; }
+  td { border: 0; padding: 2px 0; }
+  td:last-child { flex-basis: 100%; }
+  td[data-k]::before { content: attr(data-k) ": "; color: var(--ink-3); font-weight: 700; font-family: "Carlito", sans-serif; font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button, a { transition: filter .15s ease, color .15s ease; }
+  html { scroll-behavior: smooth; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Applied cryptography project</p>
+    <h1>SCRCP: Secure Clinical Research Collaboration Platform</h1>
+    <p class="lead">Clinicians encrypt patient data to named researchers. Researchers sign their findings. Auditors check signatures and a tamper-evident log, but hold no key that could decrypt a record.</p>
+    <ul class="facts">
+      <li><b>21 / 21</b>checks pass in the test suite</li>
+      <li><b>7</b>threats, each met by a policy gate and a cryptographic gate</li>
+      <li><b>0</b>data keys ever wrapped to an auditor</li>
+    </ul>
+    <p class="links"><a href="https://github.com/itsashutoshpsingh/secure-clinical-data-crypto-python">Source on GitHub</a><a href="#demo">Try the audit-log demo</a><a href="#update">2026 update</a></p>
+  </div>
+</header>
+
+<main id="main">
+<section aria-labelledby="arch-h">
+  <div class="wrap">
+    <h2 id="arch-h">Who encrypts what, with which key</h2>
+    <p class="sub">The database only ever holds ciphertext, salted password digests, wrapped keys and chained MACs. A reader of the database file learns none of the patient data.</p>
+    <div class="card">
+      <figure>
+        <svg viewBox="0 0 960 640" role="img" aria-labelledby="svg-t svg-d">
+          <title id="svg-t">SCRCP architecture</title>
+          <desc id="svg-d">The clinician encrypts each record with a fresh AES-256-GCM key and wraps that key with RSA-OAEP-4096 to each recipient. The researcher unwraps their copy, decrypts, and signs findings with RSA-PSS. The auditor verifies signatures and the HMAC-chained audit log, and has no wrapped key. The numbered list below gives the same steps as text.</desc>
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E3D70"/></marker>
+            <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8E2B57"/></marker>
+          </defs>
+          <style>
+            .t { font: 15px "Carlito", Calibri, sans-serif; fill: #2E3D70; }
+            .tb { font: 700 18px "Carlito", Calibri, sans-serif; fill: #0F1B4D; }
+            .ts { font: 700 15px "Carlito", Calibri, sans-serif; fill: #0F1B4D; }
+            .n { font: 700 13px "Carlito", Calibri, sans-serif; fill: #FFFFFF; }
+          </style>
+          <!-- clinician -->
+          <rect x="20" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#1E56D6" stroke-width="2"/>
+          <rect x="20" y="16" width="290" height="8" rx="4" fill="#1E56D6"/>
+          <text class="tb" x="36" y="50">Clinician (bob)</text>
+          <circle cx="44" cy="76" r="10" fill="#1E56D6"/><text class="n" x="44" y="80" text-anchor="middle">1</text>
+          <text class="t" x="62" y="81">Fresh 256-bit data key (DEK)</text>
+          <circle cx="44" cy="108" r="10" fill="#1E56D6"/><text class="n" x="44" y="112" text-anchor="middle">2</text>
+          <text class="t" x="62" y="113">AES-256-GCM encrypt record,</text>
+          <text class="t" x="62" y="131">AAD = study metadata</text>
+          <circle cx="44" cy="158" r="10" fill="#1E56D6"/><text class="n" x="44" y="162" text-anchor="middle">3</text>
+          <text class="t" x="62" y="163">Wrap DEK with RSA-OAEP-4096</text>
+          <text class="t" x="62" y="181">to each recipient's public key</text>
+          <!-- researcher -->
+          <rect x="335" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#0B7A4B" stroke-width="2"/>
+          <rect x="335" y="16" width="290" height="8" rx="4" fill="#0B7A4B"/>
+          <text class="tb" x="351" y="50">Researcher (alice)</text>
+          <circle cx="359" cy="76" r="10" fill="#0B7A4B"/><text class="n" x="359" y="80" text-anchor="middle">4</text>
+          <text class="t" x="377" y="81">Unwrap own DEK, RSA private key</text>
+          <circle cx="359" cy="108" r="10" fill="#0B7A4B"/><text class="n" x="359" y="112" text-anchor="middle">5</text>
+          <text class="t" x="377" y="113">GCM decrypt: tag covers</text>
+          <text class="t" x="377" y="131">ciphertext and metadata</text>
+          <circle cx="359" cy="158" r="10" fill="#0B7A4B"/><text class="n" x="359" y="162" text-anchor="middle">6</text>
+          <text class="t" x="377" y="163">Sign finding: RSA-PSS over</text>
+          <text class="t" x="377" y="181">SHA-256(ciphertext ‖ metadata)</text>
+          <!-- auditor -->
+          <rect x="650" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#8E2B57" stroke-width="2"/>
+          <rect x="650" y="16" width="290" height="8" rx="4" fill="#8E2B57"/>
+          <text class="tb" x="666" y="50">Auditor (carol)</text>
+          <circle cx="674" cy="76" r="10" fill="#8E2B57"/><text class="n" x="674" y="80" text-anchor="middle">7</text>
+          <text class="t" x="692" y="81">Verify PSS with signer's</text>
+          <text class="t" x="692" y="99">public key</text>
+          <circle cx="674" cy="126" r="10" fill="#8E2B57"/><text class="n" x="674" y="130" text-anchor="middle">8</text>
+          <text class="t" x="692" y="131">Walk the HMAC chain</text>
+          <circle cx="674" cy="158" r="10" fill="#8E2B57"/><text class="n" x="674" y="162" text-anchor="middle">✕</text>
+          <text class="t" x="692" y="163">No DEK is wrapped to an</text>
+          <text class="t" x="692" y="181">auditor: nothing to decrypt</text>
+          <!-- arrows -->
+          <line x1="120" y1="194" x2="120" y2="262" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <text class="t" x="128" y="226">ciphertext +</text><text class="t" x="128" y="244">wrapped DEKs</text>
+          <line x1="430" y1="262" x2="430" y2="194" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <text class="t" x="358" y="226">own wrap</text>
+          <line x1="530" y1="194" x2="530" y2="262" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <text class="t" x="538" y="226">signed</text><text class="t" x="538" y="244">finding</text>
+          <line x1="740" y1="262" x2="740" y2="194" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <text class="t" x="624" y="226">signature,</text><text class="t" x="624" y="244">public key</text>
+          <line x1="850" y1="262" x2="850" y2="194" stroke="#8E2B57" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arb)"/>
+          <text class="t" x="858" y="226" style="fill:#8E2B57">no key</text><text class="t" x="858" y="244" style="fill:#8E2B57">to unwrap</text>
+          <!-- database -->
+          <rect x="20" y="266" width="920" height="232" rx="12" fill="#EEF2FB" stroke="#4E5B86" stroke-width="2"/>
+          <text class="tb" x="38" y="296">SQLite database: no plaintext, ever (test F16)</text>
+          <g>
+            <rect x="38" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <text class="ts" x="52" y="338">records</text>
+            <text class="t" x="52" y="362">ciphertext, nonce, tag</text>
+            <text class="t" x="52" y="384">wrapped DEK per recipient</text>
+            <text class="t" x="52" y="406">metadata_json (the AAD)</text>
+            <text class="t" x="52" y="428">PSS signature (findings)</text>
+          </g>
+          <g>
+            <rect x="264" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <text class="ts" x="278" y="338">users</text>
+            <text class="t" x="278" y="362">scrypt salt + digest</text>
+            <text class="t" x="278" y="384">(N=2^15, r=8, p=1)</text>
+            <text class="t" x="278" y="406">RSA-4096 private key,</text>
+            <text class="t" x="278" y="428">encrypted with password</text>
+            <text class="t" x="278" y="450">public key (PEM)</text>
+          </g>
+          <g>
+            <rect x="490" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <text class="ts" x="504" y="338">audit_log</text>
+            <text class="t" x="504" y="362">one row per action,</text>
+            <text class="t" x="504" y="384">allowed or denied</text>
+            <text class="t" x="504" y="406">HMAC-SHA-256 over row</text>
+            <text class="t" x="504" y="428">+ SHA-256(previous HMAC)</text>
+          </g>
+          <g>
+            <rect x="716" y="312" width="206" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <text class="ts" x="730" y="338">system_meta</text>
+            <text class="t" x="730" y="362">audit HMAC key</text>
+            <text class="t" x="730" y="384">(32 random bytes)</text>
+            <text class="t" x="730" y="406">belongs in a KMS or</text>
+            <text class="t" x="730" y="428">HSM in production</text>
+          </g>
+          <!-- login strip -->
+          <rect x="20" y="518" width="920" height="104" rx="12" fill="#FFFFFF" stroke="#C3CDE6"/>
+          <text class="ts" x="38" y="548">Login</text>
+          <text class="t" x="38" y="572">scrypt checks the password, then the same password decrypts the user's RSA private key into memory for the session.</text>
+          <text class="t" x="38" y="596">Unknown user and wrong password both run scrypt and both return "Invalid credentials" (tests F2, F3).</text>
+        </svg>
+        <figcaption>Every gate is doubled: role-based access control refuses first, and the missing key refuses second.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li>The clinician makes a fresh 256-bit data key (DEK) for each record.</li>
+        <li>The record is encrypted with AES-256-GCM. The study metadata is the additional authenticated data, so a record cannot be moved to another study unnoticed (test F13).</li>
+        <li>The DEK is wrapped with RSA-OAEP-4096 (SHA-256) to each named recipient and to the uploader. Never to an auditor.</li>
+        <li>A researcher on the list unwraps their copy with their private key, which their password unlocked at login.</li>
+        <li>GCM decryption fails on any change to the ciphertext or metadata (tests F12, F13).</li>
+        <li>A researcher signs a finding with RSA-PSS over SHA-256 of the ciphertext and metadata (tests F6, F14).</li>
+        <li>An auditor verifies that signature with the signer's public key (test F7).</li>
+        <li>An auditor walks the HMAC-chained audit log; a deleted row breaks the chain (test F15).</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="roles-h">
+  <div class="wrap">
+    <h2 id="roles-h">Four walkthroughs, from the real transcripts</h2>
+    <p class="sub">These are the command-line sessions recorded from the demo runner. Passwords are hidden, as the CLI hides them. <span class="tag g">OK</span> means the operation succeeded. <span class="tag b">DENY</span> and <span class="tag b">DETECT</span> mean the platform refused.</p>
+    <div class="grid2">
+      <article class="card">
+        <h3>Clinician uploads</h3>
+        <p>bob encrypts two patient records. The second one is wrapped to three keys: alice, dave and bob himself.</p>
+        <pre tabindex="0" aria-label="Clinician transcript">========================================================================
+  CLINICIAN SESSION  (bob)
+========================================================================
+<span class="cmd">$ python -m src.cli data/scrcp_demo.db</span>
+User id: bob
+Password: ****************
+<span class="ok">[OK] Logged in as bob (role=clinician)</span>
+
+--- Clinician menu ---
+ 1) Upload encrypted patient dataset
+<span class="cmd">&gt; 1</span>
+Study id: STUDY-001
+Patient data: PATIENT 12345  Dx: Diabetes II  HbA1c: 7.4%
+Authorised recipients: alice
+<span class="ok">[OK] Uploaded rec_2ab04c59bf3b encrypted under AES-256-GCM,</span>
+     DEK wrapped to 2 recipient(s) using RSA-OAEP-4096.
+
+--- Clinician menu ---
+ 1) Upload encrypted patient dataset
+<span class="cmd">&gt; 1</span>
+Study id: STUDY-002
+Patient data: PATIENT 67890  Dx: Hypertension  BP: 162/98
+Authorised recipients: alice, dave
+<span class="ok">[OK] Uploaded rec_1769ad8ef767 encrypted under AES-256-GCM,</span>
+     DEK wrapped to 3 recipient(s) using RSA-OAEP-4096.
+
+<span class="cmd">&gt; 3   (List records visible to me)</span>
+  rec_2ab04c59bf3b     patient_data       owner=bob
+  rec_1769ad8ef767     patient_data       owner=bob
+
+<span class="cmd">&gt; q   (logout)</span>
+<span class="ok">[OK] Logged out bob</span></pre>
+      </article>
+      <article class="card">
+        <h3>Researcher decrypts and signs</h3>
+        <p>alice reads a record she is a recipient of, publishes a signed finding, and is refused a record she was not given.</p>
+        <pre tabindex="0" aria-label="Researcher transcript">========================================================================
+  RESEARCHER SESSION  (alice)
+========================================================================
+<span class="cmd">$ python -m src.cli data/scrcp_demo.db</span>
+User id: alice
+Password: ******************
+<span class="ok">[OK] Logged in as alice (role=researcher)</span>
+
+--- Researcher menu ---
+ 1) Decrypt a record I am authorised to read
+<span class="cmd">&gt; 1   (record id: rec_2ab04c59bf3b)</span>
+<span class="ok">[OK] Decrypted 43 bytes:</span>
+     PATIENT 12345  Dx: Diabetes II  HbA1c: 7.4%
+
+ 2) Publish a signed research finding
+<span class="cmd">&gt; 2</span>
+Study id: STUDY-001
+Finding title: HbA1c reduction analysis
+Body: HbA1c reduction 0.6 across cohort N=42 (p&lt;0.05)
+Recipients: bob, carol
+<span class="ok">[OK] Published finding fnd_08350720a4ef</span>
+     Signed RSA-PSS / SHA-256 (salt=hash length).
+
+<span class="cmd">&gt; 1   (try to decrypt a record I'm NOT authorised for)</span>
+<span class="no">[DENY] You are not an authorised recipient of this record</span>
+
+<span class="cmd">&gt; q   (logout)</span>
+<span class="ok">[OK] Logged out alice</span></pre>
+      </article>
+      <article class="card">
+        <h3>Auditor verifies</h3>
+        <p>carol checks alice's signature and the audit chain. Her attempt to decrypt is refused. The log shows dave's denied decrypt.</p>
+        <pre tabindex="0" aria-label="Auditor transcript">========================================================================
+  AUDITOR SESSION  (carol)
+========================================================================
+<span class="cmd">$ python -m src.cli data/scrcp_demo.db</span>
+User id: carol
+Password: ***************
+<span class="ok">[OK] Logged in as carol (role=auditor)</span>
+
+--- Auditor menu ---
+ 1) Verify a record's signature &amp; integrity
+<span class="cmd">&gt; 1   (record id: fnd_08350720a4ef)</span>
+<span class="ok">[OK] Signature valid. Signed by 'alice' (RSA-PSS / SHA-256)</span>
+
+ 2) Verify the audit-log HMAC chain
+<span class="cmd">&gt; 2</span>
+<span class="ok">[OK] Audit log OK (14 entries verified)</span>
+
+ 1) Try to decrypt a patient record (should be denied)
+<span class="cmd">&gt; 1   (record id: rec_2ab04c59bf3b)</span>
+<span class="no">[DENY] Role 'auditor' is not authorised for action 'decrypt_research_data'</span>
+
+ 3) Show the audit log (last 8 entries)
+<span class="cmd">&gt; 3</span>
+  #7   2026-04-26 23:51:49  bob      upload_patient_data    success  rec_1769ad8ef767
+  #8   2026-04-26 23:51:50  alice    login                  success  
+  #9   2026-04-26 23:51:50  alice    decrypt                success  rec_2ab04c59bf3b
+  #10  2026-04-26 23:51:50  alice    publish_finding        success  fnd_08350720a4ef
+  #11  2026-04-26 23:51:50  dave     login                  success  
+  #12  2026-04-26 23:51:50  dave     decrypt                denied   rec_2ab04c59bf3b
+  #13  2026-04-26 23:51:51  carol    login                  success  
+  #14  2026-04-26 23:51:51  carol    verify_record          success  fnd_08350720a4ef
+
+<span class="cmd">&gt; q   (logout)</span>
+<span class="ok">[OK] Logged out carol</span></pre>
+      </article>
+      <article class="card">
+        <h3>Attack: edit the database</h3>
+        <p>An attacker with write access moves a record to another study. The GCM tag covers the metadata, so decryption is refused.</p>
+        <pre tabindex="0" aria-label="Attack transcript">========================================================================
+  ATTACK SCENARIO: DB-level tamper detected by AEAD + signature
+========================================================================
+Premise: an adversary with write access to the DB modifies the
+ciphertext or its metadata. The system MUST reject the read.
+
+<span class="cmd">$ sqlite3 data/scrcp_demo.db   # adversary's tamper</span>
+<span class="cmd">sqlite&gt; UPDATE records SET metadata_json = REPLACE(metadata_json,</span>
+        'STUDY-001','STUDY-999') WHERE record_id='rec_2ab04c59bf3b';
+<span class="cmd">sqlite&gt; .quit</span>
+
+<span class="cmd">$ python -m src.cli data/scrcp_demo.db</span>
+User id: alice
+Password: ******************
+<span class="cmd">&gt; 1   (decrypt the tampered record)</span>
+<span class="no">[DETECT] InvalidTag: AES-GCM authentication failed.</span>
+         Tampering with metadata invalidated the GCM tag.
+         Decryption refused. Audit entry written (failure).</pre>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="demo" aria-labelledby="demo-h">
+  <div class="wrap">
+    <h2 id="demo-h">Try it: break the audit chain</h2>
+    <p class="sub">This runs the same HMAC-SHA-256 chain as <code>src/audit_log.py</code>, in your browser with WebCrypto. It starts with the last eight entries of the auditor transcript, under a fresh random key. Append entries, then edit or delete one. Editing an entry breaks the chain at that entry. Deleting an entry breaks it at the next one: test F15b deletes seq 3 and gets <code>Chain broken at seq=4</code>.</p>
+    <div class="card">
+      <form class="add" id="add">
+        <label>Actor<select name="actor"><option>alice</option><option>bob</option><option>carol</option><option>dave</option></select></label>
+        <label>Action<select name="action"><option>login</option><option>decrypt</option><option>upload_patient_data</option><option>publish_finding</option><option>verify_record</option></select></label>
+        <label>Outcome<select name="outcome"><option>success</option><option>denied</option><option>failure</option></select></label>
+        <label>Resource<input name="resource" value="rec_2ab04c59bf3b" size="18" autocomplete="off" spellcheck="false"></label>
+        <button type="submit">Append entry</button>
+        <button type="button" class="ghost" id="reset">Reset</button>
+      </form>
+      <div class="status" id="status" role="status" aria-live="polite" tabindex="-1"><code>Starting…</code></div>
+      <table>
+        <caption class="src" style="text-align:left;caption-side:bottom;padding-top:8px">The verifier stops at the first broken entry, as <code>verify_chain()</code> does.</caption>
+        <thead><tr><th scope="col">Seq</th><th scope="col">Time (UTC)</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Outcome</th><th scope="col">HMAC</th><th scope="col">Check</th><th scope="col">Tamper</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <noscript><p>The demo needs JavaScript and WebCrypto.</p></noscript>
+  </div>
+</section>
+
+<section id="update" aria-labelledby="up-h">
+  <div class="wrap">
+    <h2 id="up-h">2026 update</h2>
+    <p class="sub">What has changed since the design, and what it means here. Sources accessed 2 December 2026.</p>
+    <div class="updates">
+      <article class="card">
+        <h3>NIST post-quantum standards</h3>
+        <p>On 13 August 2024 NIST published FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), and urged administrators to start integrating them immediately.</p>
+        <p>Here, RSA-OAEP-4096 wraps every data key and RSA-PSS signs every finding. Both fall to a large quantum computer. Clinical data stays sensitive for a long time, so wrapped keys stored today are the real risk. The upgrade path: wrap each DEK with a hybrid of ML-KEM and a classical scheme, and add an ML-DSA signature beside RSA-PSS. AES-256-GCM, SHA-256, HMAC and scrypt can stay.</p>
+        <p class="src">Source: <a href="https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards">NIST news release, 13 August 2024</a></p>
+      </article>
+      <article class="card">
+        <h3>NCSC migration timeline</h3>
+        <p>The UK NCSC, on 20 March 2025, set three dates: finish discovery and a migration plan by 2028, finish the highest-priority migrations by 2031, and complete migration to post-quantum cryptography by 2035.</p>
+        <p>For this platform, the key wrap and the signatures are the inventory. The AES-256 data keys and the HMAC audit chain are symmetric; this migration is about public-key cryptography.</p>
+        <p class="src">Source: <a href="https://www.ncsc.gov.uk/guidance/pqc-migration-timelines">NCSC, Timelines for migration to post-quantum cryptography</a></p>
+      </article>
+      <article class="card">
+        <h3>NHS toolkit now follows the CAF</h3>
+        <p>The NHS Data Security and Protection Toolkit changed in September 2024 for trusts, integrated care boards and arm's length bodies. It is now aligned with the NCSC Cyber Assessment Framework, judged on outcomes with evidence.</p>
+        <p>The tests here are that kind of evidence: F16 scans the database file for plaintext, and the HMAC chain gives a log an assessor can check.</p>
+        <p class="src">Source: <a href="https://digital.nhs.uk/cyber-and-data-security/guidance-and-resources/caf-aligned-dspt-guidance/audit-guides/for-organisations/cyber-assessment-framework-caf-aligned-data-security-and-protection-toolkit-dspt">NHS England Digital, CAF-aligned DSPT</a></p>
+      </article>
+      <article class="card">
+        <h3>Synnovis ransomware, 2024</h3>
+        <p>On 3 June 2024 Synnovis, a pathology provider to NHS organisations, was hit by ransomware. On 20 June the attackers published data files they had stolen.</p>
+        <p>The control that answers theft is per-record encryption with keys held per user: a copied database here yields ciphertext only. It does not answer the outage. It also only holds if the attacker does not get user passwords, and the audit key sits in the same database (see the limits in the README).</p>
+        <p class="src">Source: <a href="https://www.england.nhs.uk/synnovis-cyber-incident/">NHS England, Synnovis cyber incident</a></p>
+      </article>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MIT licence, Ashutosh Pal Singh. Demo accounts and passwords such as <code>Researcher#2026</code> are demo credentials only. Carlito font under the SIL Open Font License (<a href="fonts/LICENSE-carlito.txt">licence</a>).</p>
+  </div>
+</footer>
+
+<script type="module">
+import { append, verify, newKey } from "./chain.js";
+
+// Last eight entries of docs/transcripts/auditor.txt, with the detail text the code writes.
+const SEED = [
+  [7, "2026-04-26 23:51:49", "bob", "upload_patient_data", "rec_1769ad8ef767", "success", "study=STUDY-002 recipients=3"],
+  [8, "2026-04-26 23:51:50", "alice", "login", null, "success", null],
+  [9, "2026-04-26 23:51:50", "alice", "decrypt", "rec_2ab04c59bf3b", "success", null],
+  [10, "2026-04-26 23:51:50", "alice", "publish_finding", "fnd_08350720a4ef", "success", "study=STUDY-001 title=HbA1c reduction analysis"],
+  [11, "2026-04-26 23:51:50", "dave", "login", null, "success", null],
+  [12, "2026-04-26 23:51:50", "dave", "decrypt", "rec_2ab04c59bf3b", "denied", "not a recipient"],
+  [13, "2026-04-26 23:51:51", "carol", "login", null, "success", null],
+  [14, "2026-04-26 23:51:51", "carol", "verify_record", "fnd_08350720a4ef", "success", "signer=alice"],
+];
+
+const $ = (id) => document.getElementById(id);
+let key, log, nextSeq, note = "";
+
+async function reset() {
+  key = await newKey(); log = []; nextSeq = 15; note = "";
+  for (const [seq, ts, actor_id, action, resource, outcome, detail] of SEED)
+    await append(key, log, { seq, ts, actor_id, action, resource, outcome, detail });
+  await render();
+}
+
+function cell(tr, k, text, cls) {
+  const td = tr.insertCell(); td.textContent = text; td.dataset.k = k; if (cls) td.className = cls; return td;
+}
+
+async function render() {
+  const res = await verify(key, log);
+  const st = $("status");
+  st.className = res.ok ? "status" : "status bad";
+  st.innerHTML = "";
+  const c = document.createElement("code");
+  c.textContent = (res.ok ? "[OK] " : "[FAIL] ") + res.message;
+  st.append(c);
+  if (note) { const p = document.createElement("p"); p.textContent = note; st.append(p); }
+  const body = $("rows"); body.innerHTML = "";
+  log.forEach((r, i) => {
+    const tr = body.insertRow();
+    const state = res.ok || i < res.index ? "OK" : i === res.index ? "Broken" : "Not checked";
+    if (state === "Broken") tr.className = "broken";
+    cell(tr, "Seq", "#" + r.seq);
+    cell(tr, "Time", r.ts);
+    cell(tr, "Actor", r.actor_id);
+    cell(tr, "Action", r.action);
+    cell(tr, "Outcome", r.outcome);
+    cell(tr, "HMAC", r.entry_hmac.slice(0, 12) + "…", "h");
+    const chk = cell(tr, "Check", "");
+    const tag = document.createElement("span");
+    tag.className = "tag " + (state === "OK" ? "g" : state === "Broken" ? "b" : "a");
+    tag.textContent = state; chk.append(tag);
+    const td = tr.insertCell(); const box = document.createElement("div"); box.className = "btns"; td.append(box);
+    const flip = r.outcome === "success" ? "denied" : "success";
+    box.append(btn("Edit", `Edit entry ${r.seq}: change outcome to ${flip}`, "ghost", () => {
+      r.outcome = flip;
+      note = `You changed #${r.seq} to "${flip}" without the HMAC key, so its stored HMAC no longer matches. The break shows at that entry.`;
+      render().then(() => $("status").focus());
+    }));
+    box.append(btn("Delete", `Delete entry ${r.seq}`, "danger", () => {
+      log.splice(log.indexOf(r), 1);
+      note = `You deleted #${r.seq}. The next entry was chained to its HMAC, so the break shows one entry later.`;
+      render().then(() => $("status").focus());
+    }));
+  });
+}
+
+function btn(text, label, cls, fn) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = text; b.className = cls; b.setAttribute("aria-label", label);
+  b.addEventListener("click", fn); return b;
+}
+
+$("add").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const ts = new Date().toISOString().slice(0, 19).replace("T", " ");
+  await append(key, log, { seq: nextSeq++, ts, actor_id: f.get("actor"), action: f.get("action"),
+    resource: f.get("resource").trim() || null, outcome: f.get("outcome"), detail: null });
+  note = `Appended #${nextSeq - 1}, chained to the current last entry.`;
+  render();
+});
+$("reset").addEventListener("click", reset);
+reset();
+</script>
+</body>
+</html>

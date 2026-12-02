@@ -1,0 +1,104 @@
+{
+ "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+ "entries": [
+  {
+   "seq": 7,
+   "ts": "2026-04-26 23:51:49",
+   "actor_id": "bob",
+   "action": "upload_patient_data",
+   "resource": "rec_1769ad8ef767",
+   "outcome": "success",
+   "detail": "study=STUDY-002 recipients=3",
+   "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "entry_hmac": "be7d364724f52fd810378e1dccf2f631bdb3c94ad0e603204a45dc7a289ffbe7"
+  },
+  {
+   "seq": 8,
+   "ts": "2026-04-26 23:51:50",
+   "actor_id": "alice",
+   "action": "login",
+   "resource": null,
+   "outcome": "success",
+   "detail": null,
+   "prev_hash": "42d2fee7ec79f3aeb15faa39d78fe8d441054589218da6223712d58802321868",
+   "entry_hmac": "3380f051e4219876703a754514422ed0e71c7b4ebb38d783ac2943eb2122130d"
+  },
+  {
+   "seq": 9,
+   "ts": "2026-04-26 23:51:50",
+   "actor_id": "alice",
+   "action": "decrypt",
+   "resource": "rec_2ab04c59bf3b",
+   "outcome": "success",
+   "detail": null,
+   "prev_hash": "751eddab6bc1bb4536a81908305664f5bafe804b2986a44222f8c870ae050302",
+   "entry_hmac": "0440d19785db322cdfe886d6b54eb35ee549eed8f9317aaeacb2e9eb5d104a52"
+  },
+  {
+   "seq": 10,
+   "ts": "2026-04-26 23:51:50",
+   "actor_id": "alice",
+   "action": "publish_finding",
+   "resource": "fnd_08350720a4ef",
+   "outcome": "success",
+   "detail": "study=STUDY-001 title=HbA1c reduction analysis",
+   "prev_hash": "62862dd7fad6c4674fed069d6a8f044601bad66b86b018071945c7b9acf7eeb3",
+   "entry_hmac": "2dc1683a6a9436b1ebf4da973c8e24b79bd42c7c8fe300d3e95a6b056284a825"
+  },
+  {
+   "seq": 11,
+   "ts": "2026-04-26 23:51:50",
+   "actor_id": "dave",
+   "action": "login",
+   "resource": null,
+   "outcome": "success",
+   "detail": null,
+   "prev_hash": "bf8e0f94a062eb4dcf0011b6141a1e8b8816811abada68fe937a166057903035",
+   "entry_hmac": "e1bb636b1d0df31df3342efdd83aef8e4c65798dcab9f065b63655ebdd527b04"
+  },
+  {
+   "seq": 12,
+   "ts": "2026-04-26 23:51:50",
+   "actor_id": "dave",
+   "action": "decrypt",
+   "resource": "rec_2ab04c59bf3b",
+   "outcome": "denied",
+   "detail": "not a recipient",
+   "prev_hash": "7ef059100d78151500b2abb0e2dd6f096a6ffb84981524b6e8fa08ed0f3525d5",
+   "entry_hmac": "b63561b1d8188372a551100fca0ab929f79ee4f2fc0f0e5f555327b4fd39e3af"
+  },
+  {
+   "seq": 13,
+   "ts": "2026-04-26 23:51:51",
+   "actor_id": "carol",
+   "action": "login",
+   "resource": null,
+   "outcome": "success",
+   "detail": null,
+   "prev_hash": "c5029a7d95a84a594a5a0eb013263cf974f8ff38f5d19909a5e802b153955c30",
+   "entry_hmac": "f2960470f7b062a6533a565d9568f20457c82da81f351f4dec01cfaf19cc5d33"
+  },
+  {
+   "seq": 14,
+   "ts": "2026-04-26 23:51:51",
+   "actor_id": "carol",
+   "action": "verify_record",
+   "resource": "fnd_08350720a4ef",
+   "outcome": "success",
+   "detail": "signer=alice",
+   "prev_hash": "e991d6bf80e92f9cd9b1d0f52a7090d7b2a950e58c09c478dba11d5070814e9b",
+   "entry_hmac": "e354ef92e989706881a9eb30c47251c322d14d500e67b2a9dec6a24a0524276d"
+  },
+  {
+   "seq": 15,
+   "ts": "2026-04-26 23:51:52",
+   "actor_id": "carol",
+   "action": "view_audit_log",
+   "resource": null,
+   "outcome": "success",
+   "detail": "site=Charité",
+   "prev_hash": "93ee8c22356700e5d342603778ea5573ec0fc279edda2f5a5cb1878a06e70fad",
+   "entry_hmac": "66c86220cb00bc3f06496554df143dedb7fcfa92096f960417e1056eaa52aae2"
+  }
+ ]
+}

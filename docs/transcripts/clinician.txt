@@ -1,0 +1,32 @@
+========================================================================
+  CLINICIAN SESSION  (bob)
+========================================================================
+$ python -m src.cli data/scrcp_demo.db
+User id: bob
+Password: ****************
+[OK] Logged in as bob (role=clinician)
+
+--- Clinician menu ---
+ 1) Upload encrypted patient dataset
+> 1
+Study id: STUDY-001
+Patient data: PATIENT 12345  Dx: Diabetes II  HbA1c: 7.4%
+Authorised recipients: alice
+[OK] Uploaded rec_2ab04c59bf3b encrypted under AES-256-GCM,
+     DEK wrapped to 2 recipient(s) using RSA-OAEP-4096.
+
+--- Clinician menu ---
+ 1) Upload encrypted patient dataset
+> 1
+Study id: STUDY-002
+Patient data: PATIENT 67890  Dx: Hypertension  BP: 162/98
+Authorised recipients: alice, dave
+[OK] Uploaded rec_1769ad8ef767 encrypted under AES-256-GCM,
+     DEK wrapped to 3 recipient(s) using RSA-OAEP-4096.
+
+> 3   (List records visible to me)
+  rec_2ab04c59bf3b     patient_data       owner=bob
+  rec_1769ad8ef767     patient_data       owner=bob
+
+> q   (logout)
+[OK] Logged out bob

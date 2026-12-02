@@ -1,0 +1,18 @@
+========================================================================
+  ATTACK SCENARIO: DB-level tamper detected by AEAD + signature
+========================================================================
+Premise: an adversary with write access to the DB modifies the
+ciphertext or its metadata. The system MUST reject the read.
+
+$ sqlite3 data/scrcp_demo.db   # adversary's tamper
+sqlite> UPDATE records SET metadata_json = REPLACE(metadata_json,
+        'STUDY-001','STUDY-999') WHERE record_id='rec_2ab04c59bf3b';
+sqlite> .quit
+
+$ python -m src.cli data/scrcp_demo.db
+User id: alice
+Password: ******************
+> 1   (decrypt the tampered record)
+[DETECT] InvalidTag: AES-GCM authentication failed.
+         Tampering with metadata invalidated the GCM tag.
+         Decryption refused. Audit entry written (failure).

@@ -9,9 +9,9 @@
 @font-face { font-family: "Carlito"; src: url("fonts/carlito-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Carlito"; src: url("fonts/carlito-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 :root {
-  --bg: #EEF2FB; --surface: #FFFFFF;
-  --ink: #0F1B4D; --ink-2: #2E3D70; --ink-3: #4E5B86; --line: #C3CDE6;
-  --accent: #1E56D6; --green: #0B7A4B; --burgundy: #8E2B57;
+  --bg: #FAF6EC; --surface: #FFFFFF;
+  --ink: #10241F; --ink-2: #2D4842; --ink-3: #4C6660; --line: #D9CFB8;
+  --accent: #1A6B43; --green: #1A6B43; --burgundy: #8A2E4F;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; }
@@ -89,6 +89,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
   button, a { transition: filter .15s ease, color .15s ease; }
   html { scroll-behavior: smooth; }
 }
+/* g-page: a soft vertical gradient behind everything */ html { background: linear-gradient(180deg, #FAF6EC 0%, #EFE8D6 100%) fixed; } body { background: transparent; }
 </style>
 </head>
 <body>
@@ -118,67 +119,67 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
           <title id="svg-t">SCRCP architecture</title>
           <desc id="svg-d">The clinician encrypts each record with a fresh AES-256-GCM key and wraps that key with RSA-OAEP-4096 to each recipient. The researcher unwraps their copy, decrypts, and signs findings with RSA-PSS. The auditor verifies signatures and the HMAC-chained audit log, and has no wrapped key. The numbered list below gives the same steps as text.</desc>
           <defs>
-            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E3D70"/></marker>
-            <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8E2B57"/></marker>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2D4842"/></marker>
+            <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8A2E4F"/></marker>
           </defs>
           <style>
-            .t { font: 15px "Carlito", Calibri, sans-serif; fill: #2E3D70; }
-            .tb { font: 700 18px "Carlito", Calibri, sans-serif; fill: #0F1B4D; }
-            .ts { font: 700 15px "Carlito", Calibri, sans-serif; fill: #0F1B4D; }
+            .t { font: 15px "Carlito", Calibri, sans-serif; fill: #2D4842; }
+            .tb { font: 700 18px "Carlito", Calibri, sans-serif; fill: #10241F; }
+            .ts { font: 700 15px "Carlito", Calibri, sans-serif; fill: #10241F; }
             .n { font: 700 13px "Carlito", Calibri, sans-serif; fill: #FFFFFF; }
           </style>
           <!-- clinician -->
-          <rect x="20" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#1E56D6" stroke-width="2"/>
-          <rect x="20" y="16" width="290" height="8" rx="4" fill="#1E56D6"/>
+          <rect x="20" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#1A6B43" stroke-width="2"/>
+          <rect x="20" y="16" width="290" height="8" rx="4" fill="#1A6B43"/>
           <text class="tb" x="36" y="50">Clinician (bob)</text>
-          <circle cx="44" cy="76" r="10" fill="#1E56D6"/><text class="n" x="44" y="80" text-anchor="middle">1</text>
+          <circle cx="44" cy="76" r="10" fill="#1A6B43"/><text class="n" x="44" y="80" text-anchor="middle">1</text>
           <text class="t" x="62" y="81">Fresh 256-bit data key (DEK)</text>
-          <circle cx="44" cy="108" r="10" fill="#1E56D6"/><text class="n" x="44" y="112" text-anchor="middle">2</text>
+          <circle cx="44" cy="108" r="10" fill="#1A6B43"/><text class="n" x="44" y="112" text-anchor="middle">2</text>
           <text class="t" x="62" y="113">AES-256-GCM encrypt record,</text>
           <text class="t" x="62" y="131">AAD = study metadata</text>
-          <circle cx="44" cy="158" r="10" fill="#1E56D6"/><text class="n" x="44" y="162" text-anchor="middle">3</text>
+          <circle cx="44" cy="158" r="10" fill="#1A6B43"/><text class="n" x="44" y="162" text-anchor="middle">3</text>
           <text class="t" x="62" y="163">Wrap DEK with RSA-OAEP-4096</text>
           <text class="t" x="62" y="181">to each recipient's public key</text>
           <!-- researcher -->
-          <rect x="335" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#0B7A4B" stroke-width="2"/>
-          <rect x="335" y="16" width="290" height="8" rx="4" fill="#0B7A4B"/>
+          <rect x="335" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#1A6B43" stroke-width="2"/>
+          <rect x="335" y="16" width="290" height="8" rx="4" fill="#1A6B43"/>
           <text class="tb" x="351" y="50">Researcher (alice)</text>
-          <circle cx="359" cy="76" r="10" fill="#0B7A4B"/><text class="n" x="359" y="80" text-anchor="middle">4</text>
+          <circle cx="359" cy="76" r="10" fill="#1A6B43"/><text class="n" x="359" y="80" text-anchor="middle">4</text>
           <text class="t" x="377" y="81">Unwrap own DEK, RSA private key</text>
-          <circle cx="359" cy="108" r="10" fill="#0B7A4B"/><text class="n" x="359" y="112" text-anchor="middle">5</text>
+          <circle cx="359" cy="108" r="10" fill="#1A6B43"/><text class="n" x="359" y="112" text-anchor="middle">5</text>
           <text class="t" x="377" y="113">GCM decrypt: tag covers</text>
           <text class="t" x="377" y="131">ciphertext and metadata</text>
-          <circle cx="359" cy="158" r="10" fill="#0B7A4B"/><text class="n" x="359" y="162" text-anchor="middle">6</text>
+          <circle cx="359" cy="158" r="10" fill="#1A6B43"/><text class="n" x="359" y="162" text-anchor="middle">6</text>
           <text class="t" x="377" y="163">Sign finding: RSA-PSS over</text>
           <text class="t" x="377" y="181">SHA-256(ciphertext ‖ metadata)</text>
           <!-- auditor -->
-          <rect x="650" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#8E2B57" stroke-width="2"/>
-          <rect x="650" y="16" width="290" height="8" rx="4" fill="#8E2B57"/>
+          <rect x="650" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#8A2E4F" stroke-width="2"/>
+          <rect x="650" y="16" width="290" height="8" rx="4" fill="#8A2E4F"/>
           <text class="tb" x="666" y="50">Auditor (carol)</text>
-          <circle cx="674" cy="76" r="10" fill="#8E2B57"/><text class="n" x="674" y="80" text-anchor="middle">7</text>
+          <circle cx="674" cy="76" r="10" fill="#8A2E4F"/><text class="n" x="674" y="80" text-anchor="middle">7</text>
           <text class="t" x="692" y="81">Verify PSS with signer's</text>
           <text class="t" x="692" y="99">public key</text>
-          <circle cx="674" cy="126" r="10" fill="#8E2B57"/><text class="n" x="674" y="130" text-anchor="middle">8</text>
+          <circle cx="674" cy="126" r="10" fill="#8A2E4F"/><text class="n" x="674" y="130" text-anchor="middle">8</text>
           <text class="t" x="692" y="131">Walk the HMAC chain</text>
-          <circle cx="674" cy="158" r="10" fill="#8E2B57"/><text class="n" x="674" y="162" text-anchor="middle">✕</text>
+          <circle cx="674" cy="158" r="10" fill="#8A2E4F"/><text class="n" x="674" y="162" text-anchor="middle">✕</text>
           <text class="t" x="692" y="163">No DEK is wrapped to an</text>
           <text class="t" x="692" y="181">auditor: nothing to decrypt</text>
           <!-- arrows -->
-          <line x1="120" y1="194" x2="120" y2="262" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <line x1="120" y1="194" x2="120" y2="262" stroke="#2D4842" stroke-width="2" marker-end="url(#ar)"/>
           <text class="t" x="128" y="226">ciphertext +</text><text class="t" x="128" y="244">wrapped DEKs</text>
-          <line x1="430" y1="262" x2="430" y2="194" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <line x1="430" y1="262" x2="430" y2="194" stroke="#2D4842" stroke-width="2" marker-end="url(#ar)"/>
           <text class="t" x="358" y="226">own wrap</text>
-          <line x1="530" y1="194" x2="530" y2="262" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <line x1="530" y1="194" x2="530" y2="262" stroke="#2D4842" stroke-width="2" marker-end="url(#ar)"/>
           <text class="t" x="538" y="226">signed</text><text class="t" x="538" y="244">finding</text>
-          <line x1="740" y1="262" x2="740" y2="194" stroke="#2E3D70" stroke-width="2" marker-end="url(#ar)"/>
+          <line x1="740" y1="262" x2="740" y2="194" stroke="#2D4842" stroke-width="2" marker-end="url(#ar)"/>
           <text class="t" x="624" y="226">signature,</text><text class="t" x="624" y="244">public key</text>
-          <line x1="850" y1="262" x2="850" y2="194" stroke="#8E2B57" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arb)"/>
-          <text class="t" x="858" y="226" style="fill:#8E2B57">no key</text><text class="t" x="858" y="244" style="fill:#8E2B57">to unwrap</text>
+          <line x1="850" y1="262" x2="850" y2="194" stroke="#8A2E4F" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arb)"/>
+          <text class="t" x="858" y="226" style="fill:#8A2E4F">no key</text><text class="t" x="858" y="244" style="fill:#8A2E4F">to unwrap</text>
           <!-- database -->
-          <rect x="20" y="266" width="920" height="232" rx="12" fill="#EEF2FB" stroke="#4E5B86" stroke-width="2"/>
+          <rect x="20" y="266" width="920" height="232" rx="12" fill="#FAF6EC" stroke="#4C6660" stroke-width="2"/>
           <text class="tb" x="38" y="296">SQLite database: no plaintext, ever (test F16)</text>
           <g>
-            <rect x="38" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <rect x="38" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#D9CFB8"/>
             <text class="ts" x="52" y="338">records</text>
             <text class="t" x="52" y="362">ciphertext, nonce, tag</text>
             <text class="t" x="52" y="384">wrapped DEK per recipient</text>
@@ -186,7 +187,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
             <text class="t" x="52" y="428">PSS signature (findings)</text>
           </g>
           <g>
-            <rect x="264" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <rect x="264" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#D9CFB8"/>
             <text class="ts" x="278" y="338">users</text>
             <text class="t" x="278" y="362">scrypt salt + digest</text>
             <text class="t" x="278" y="384">(N=2^15, r=8, p=1)</text>
@@ -195,7 +196,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
             <text class="t" x="278" y="450">public key (PEM)</text>
           </g>
           <g>
-            <rect x="490" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <rect x="490" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#D9CFB8"/>
             <text class="ts" x="504" y="338">audit_log</text>
             <text class="t" x="504" y="362">one row per action,</text>
             <text class="t" x="504" y="384">allowed or denied</text>
@@ -203,7 +204,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
             <text class="t" x="504" y="428">+ SHA-256(previous HMAC)</text>
           </g>
           <g>
-            <rect x="716" y="312" width="206" height="170" rx="8" fill="#FFFFFF" stroke="#C3CDE6"/>
+            <rect x="716" y="312" width="206" height="170" rx="8" fill="#FFFFFF" stroke="#D9CFB8"/>
             <text class="ts" x="730" y="338">system_meta</text>
             <text class="t" x="730" y="362">audit HMAC key</text>
             <text class="t" x="730" y="384">(32 random bytes)</text>
@@ -211,7 +212,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
             <text class="t" x="730" y="428">HSM in production</text>
           </g>
           <!-- login strip -->
-          <rect x="20" y="518" width="920" height="104" rx="12" fill="#FFFFFF" stroke="#C3CDE6"/>
+          <rect x="20" y="518" width="920" height="104" rx="12" fill="#FFFFFF" stroke="#D9CFB8"/>
           <text class="ts" x="38" y="548">Login</text>
           <text class="t" x="38" y="572">scrypt checks the password, then the same password decrypts the user's RSA private key into memory for the session.</text>
           <text class="t" x="38" y="596">Unknown user and wrong password both run scrypt and both return "Invalid credentials" (tests F2, F3).</text>

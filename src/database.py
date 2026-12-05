@@ -21,14 +21,14 @@ from pathlib import Path
 # I keep the schema as a plain string so it lives next to the documentation
 # of what each table is for.
 SCHEMA = """
--- Users: identity, role, password material, RSA keypair.
+-- Users: identity, role, password material, keypair (hybrid PQ or legacy RSA).
 CREATE TABLE IF NOT EXISTS users (
     user_id           TEXT PRIMARY KEY,
     role              TEXT NOT NULL CHECK (role IN ('researcher','clinician','auditor')),
     pw_salt           BLOB NOT NULL,
     pw_digest         BLOB NOT NULL,    -- scrypt output
-    wrapped_priv_pem  BLOB NOT NULL,    -- RSA private key, password-encrypted
-    public_pem        BLOB NOT NULL,    -- RSA public key, plain
+    wrapped_priv_pem  BLOB NOT NULL,    -- private key(s), password-encrypted
+    public_pem        BLOB NOT NULL,    -- public key(s), plain
     created_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     consent_recorded  INTEGER NOT NULL DEFAULT 0
 );
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS records (
     owner_id         TEXT NOT NULL,
     ciphertext_blob  BLOB NOT NULL,    -- canonical-JSON of AeadEnvelope
     wrapped_deks     BLOB NOT NULL,    -- canonical-JSON {recipient_id: hex(wrapped DEK)}
-    signature        BLOB,             -- RSA-PSS, only set on findings
+    signature        BLOB,             -- suite signature, findings only
     signer_id        TEXT,             -- who signed it
     metadata_json    BLOB NOT NULL,    -- canonical metadata, doubles as AAD
     created_at       TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

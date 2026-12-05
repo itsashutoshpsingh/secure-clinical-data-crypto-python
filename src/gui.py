@@ -29,6 +29,7 @@ import tkinter.messagebox as messagebox
 from datetime import datetime
 from pathlib import Path
 
+from . import crypto_suite
 from .platform import Platform
 
 
@@ -431,7 +432,7 @@ class ClinicianFrame(ttk.Frame):
         self.log.ok(f"uploaded {rid} (AES-256-GCM)")
         self.log.detail(f"DEK wrapped to "
                         f"{len(set(recips + [self.sess.user_id]))} "
-                        f"recipient(s) using RSA-OAEP-4096")
+                        "recipient(s), each in its own key suite")
         # Clear form so they can upload another easily.
         self.study_var.set("")
         self.recips_var.set("")
@@ -581,7 +582,8 @@ class ResearcherFrame(ttk.Frame):
             self.pub_log.fail("publish failed")
             return
         self.pub_log.ok(f"published {fid}")
-        self.pub_log.detail("signed RSA-PSS / SHA-256 (salt = hash length)")
+        self.pub_log.detail(
+            f"signed {crypto_suite.for_key(self.sess.private_key).sign_label}")
         self.pub_study.set("")
         self.pub_title.set("")
         self.pub_recips.set("")
@@ -744,7 +746,7 @@ class App:
                   style="Sub.TLabel", background=THEME["panel"]
                   ).pack(side="left")
         ttk.Label(self.status_bar,
-                  text="  AES-256-GCM  *  RSA-4096 OAEP/PSS  *  scrypt  *  HMAC-chain  ",
+                  text="  AES-256-GCM  *  ML-KEM-768+X25519  *  ML-DSA-65+Ed25519  *  scrypt  *  HMAC-chain  ",
                   style="Sub.TLabel", background=THEME["panel"]
                   ).pack(side="right")
 

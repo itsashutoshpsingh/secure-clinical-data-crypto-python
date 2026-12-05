@@ -1,14 +1,43 @@
 {
   "project": "secure-clinical-data-crypto-python",
-  "headline": "All 21 functional and security checks pass, and all 10 attack attempts in the suite (bad logins, role escalation, and ciphertext, metadata, signature and audit-log tampering) are refused or detected.",
+  "headline": "All 21 functional and security checks pass on both the new hybrid post-quantum suite (ML-KEM-768 + X25519, ML-DSA-65 + Ed25519) and the original RSA-4096 suite, and all 10 attack attempts in the suite are refused or detected.",
   "metrics": [
-    {"label": "Test suite checks passing", "value": "21 / 21"},
-    {"label": "Attack attempts refused or detected", "value": "10 / 10"},
-    {"label": "Threats in the model, each with two gates", "value": "7"},
-    {"label": "Data keys wrapped to auditors", "value": "0"},
-    {"label": "Browser demo tests passing (node --test)", "value": "4 / 4"},
-    {"label": "RSA-OAEP-4096 unwrap, median of 50", "value": "2.036 ms"},
-    {"label": "scrypt password hash, median of 50", "value": "113.286 ms"}
+    {
+      "label": "Test suite checks passing, hybrid PQ suite",
+      "value": "21 / 21"
+    },
+    {
+      "label": "Test suite checks passing, legacy RSA-4096 suite",
+      "value": "21 / 21"
+    },
+    {
+      "label": "Attack attempts refused or detected",
+      "value": "10 / 10"
+    },
+    {
+      "label": "Threats in the model, each with two gates",
+      "value": "7"
+    },
+    {
+      "label": "Data keys wrapped to auditors",
+      "value": "0"
+    },
+    {
+      "label": "Browser demo tests passing (node --test)",
+      "value": "4 / 4"
+    },
+    {
+      "label": "Wrapped data key per recipient, RSA-4096 to hybrid",
+      "value": "512 to 1181 bytes"
+    },
+    {
+      "label": "Finding signature, RSA-PSS to hybrid",
+      "value": "512 to 3373 bytes"
+    },
+    {
+      "label": "Unwrap data key, median of 50, RSA-4096 to hybrid",
+      "value": "2.655 to 0.071 ms"
+    }
   ],
   "charts": []
 }

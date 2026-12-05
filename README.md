@@ -4,6 +4,8 @@ SCRCP, the Secure Clinical Research Collaboration Platform.
 
 All 21 functional and security checks pass, and all 10 attack attempts in the suite are refused or detected.
 
+**Post-quantum since December 2026:** data keys are wrapped with hybrid ML-KEM-768 + X25519 and findings are signed with hybrid ML-DSA-65 + Ed25519 (FIPS 203 and FIPS 204), behind a swappable crypto layer. The unchanged 21-check suite passes on both the new hybrid suite and the original RSA-4096 suite, and users created before the migration can still open their records. The quantum-vulnerable crypto was found with [qready](https://github.com/itsashutoshpsingh/qready).
+
 **Live page:** https://itsashutoshpsingh.github.io/portfolio/live/secure-clinical-data-crypto-python/
 
 ![Animated walkthrough of the live page](media/demo.webp)
@@ -14,8 +16,8 @@ All 21 functional and security checks pass, and all 10 attack attempts in the su
 flowchart LR
   L["Login<br/>scrypt password hash"] --> R{"RBAC<br/>deny by default"}
   R -->|allowed| E["Encrypt record<br/>AES-256-GCM"]
-  E --> W["Wrap data key<br/>RSA-4096 OAEP"]
-  W --> S["Sign<br/>RSA-PSS"]
+  E --> W["Wrap data key<br/>ML-KEM-768 + X25519"]
+  W --> S["Sign<br/>ML-DSA-65 + Ed25519"]
   S --> DB[("SQLite store")]
   R -->|denied| AU
   DB --> AU["Audit log<br/>HMAC-SHA-256 chain"]
@@ -43,9 +45,9 @@ The attacker can read and write the database. They must not learn plaintext, for
 
 | Threat | Control | Test |
 |---|---|---|
-| Read patient data from the database or a backup | AES-256-GCM, a fresh key per record, wrapped only to recipients | F16 |
+| Read patient data from the database or a backup, now or with a future quantum computer | AES-256-GCM, a fresh key per record, wrapped only to recipients with hybrid ML-KEM-768 + X25519 | F16 |
 | Change a record's ciphertext or metadata | GCM tag covers ciphertext and metadata (AAD) | F12, F13 |
-| Forge a finding | RSA-PSS signature, checked against the signer's public key | F14 |
+| Forge a finding | ML-DSA-65 + Ed25519 signature (both must verify), checked against the signer's public key | F14 |
 | Deny signing a finding | Only the signer's private key can make the signature | F6, F7 |
 | Find valid user IDs by timing logins | scrypt runs for unknown users too; one error message | F2, F3 |
 | Delete audit entries to hide misuse | HMAC-SHA-256 chain over the log | F15 |
@@ -56,8 +58,10 @@ The attacker can read and write the database. They must not learn plaintext, for
 | Job | Choice | Why |
 |---|---|---|
 | Encrypt records | AES-256-GCM, 12-byte nonce, metadata as AAD | Encryption and integrity in one step. The AAD binds a record to its study. AES is hardware-accelerated on most servers. |
-| Wrap data keys | RSA-4096, OAEP with SHA-256 | IND-CCA2 secure. PKCS#1 v1.5 has a long history of Bleichenbacher-style breaks. RSA is still common in health-sector PKI. |
-| Sign findings | RSA-PSS with SHA-256, over SHA-256(ciphertext ‖ metadata) | Randomised padding with a security proof. Auditors verify without decrypting. |
+| Wrap data keys | Hybrid ML-KEM-768 + X25519. Both shared secrets go through HKDF-SHA-256, bound to the ML-KEM ciphertext and both X25519 keys, and the result wraps the DEK with AES-256-GCM | ML-KEM (FIPS 203) resists a quantum computer; X25519 covers the case where the young ML-KEM code or the scheme itself turns out flawed. Clinical data stays sensitive for decades, so a wrapped key stored today must survive "harvest now, decrypt later". |
+| Sign findings | Hybrid ML-DSA-65 + Ed25519 over SHA-256(ciphertext ‖ metadata), both required | ML-DSA (FIPS 204) is the NIST general-purpose post-quantum signature. Ed25519 beside it keeps classical security if ML-DSA is ever broken. Auditors verify without decrypting. |
+| Legacy suite | RSA-4096 OAEP (SHA-256) and RSA-PSS (SHA-256), moved unchanged to `src/legacy_rsa.py` | The original design, kept so keys and records made before the migration still work. It is now the only file that uses a quantum-vulnerable algorithm on its own. `SCRCP_SUITE=rsa4096-v1` makes new users with it, for comparison runs. |
+| Crypto agility | `src/crypto_suite.py` picks the suite per key | Records hold one wrapped key per recipient, each in that recipient's suite, so users can move to the new suite one at a time. A third suite is one new entry. |
 | Store passwords | scrypt, N=2^15, r=8, p=1, 16-byte salt | Memory-hard, so GPU guessing is costly. The same password encrypts the user's private key at rest. |
 | Audit log | HMAC-SHA-256; each entry covers SHA-256 of the previous HMAC | A deleted or edited row breaks the chain. Cheaper than an RSA signature per entry. |
 | Access control | One permission table, deny by default | The whole policy fits on one screen. Unknown roles and actions fail closed. |
@@ -66,7 +70,7 @@ MD5, SHA-1, RC4, ECB mode and PKCS#1 v1.5 padding are not used.
 
 ## Test results
 
-`python -m tests.test_scrcp /tmp/scrcp_test.db` on Python 3.12.3 with cryptography 51.0.0:
+`python -m tests.test_scrcp /tmp/scrcp_test.db` on Python 3.13.18 with cryptography 51.0.0, on the default hybrid suite (`tests/test_scrcp.py` is unchanged by the migration):
 
 ```
 [ PASS ] F1a researcher login
@@ -77,7 +81,7 @@ MD5, SHA-1, RC4, ECB mode and PKCS#1 v1.5 padding are not used.
 [ PASS ] F4 record persisted
 [ PASS ] F5 authorised decrypt yields original
 [ PASS ] F6 finding signed
-[ PASS ] F7 auditor verifies signature  -- Signature valid. Signed by 'alice' (RSA-PSS / SHA-256)
+[ PASS ] F7 auditor verifies signature  -- Signature valid. Signed by 'alice' (ML-DSA-65 + Ed25519)
 [ PASS ] F8 researcher cannot upload PHI  -- raised PermissionError: Role 'researcher' is not authorised for action 'upload_patient_data'
 [ PASS ] F9 clinician cannot publish finding  -- raised PermissionError: Role 'clinician' is not authorised for action 'publish_finding'
 [ PASS ] F10 auditor cannot decrypt  -- raised PermissionError: Role 'auditor' is not authorised for action 'decrypt_research_data'
@@ -96,27 +100,31 @@ Tests: 21   Pass: 21   Fail: 0
 
 The 10 attack attempts are F2, F3, F8 to F14 and F15b.
 
-`python -m pytest -q` gives `3 passed`: the 21-check runner as one test, plus two tests that check the audit-chain vector in `tests/audit_chain_vector.json` against `src/audit_log.py`. `node --test tests/chain.test.mjs` gives 4 passing tests: the browser demo produces the same HMACs as the Python code, byte for byte, and breaks at the same entries.
+`SCRCP_SUITE=rsa4096-v1 python -m tests.test_scrcp /tmp/rsa.db` gives the same 21 of 21 on the original RSA suite.
+
+`python -m pytest -q` gives `17 passed`: the 21-check runner on each suite, two audit-chain vector tests, and 13 tests in `tests/test_suites.py` (wrap round trip and size, tamper of each part of the wrapped key, wrong recipient, both signature halves required, no private material in the public bundle, password-sealed private keys, an RSA user and a hybrid user sharing records, and a trap that counts every call into `src/legacy_rsa.py` while the 21 checks run on the default suite: 0 calls, where the same run on the RSA suite makes 43). `node --test tests/chain.test.mjs` gives 4 passing tests: the browser demo produces the same HMACs as the Python code, byte for byte, and breaks at the same entries.
 
 ### Benchmarks
 
-From the original benchmark run, median of 50 trials (`python -m tests.benchmarks`). Your machine will differ.
+Median of 50 trials (5 for RSA key generation), from `python -m tests.benchmarks` on Python 3.13.18, cryptography 51.0.0 (bundled OpenSSL 4.1.1). Raw numbers: [`results/benchmarks.json`](results/benchmarks.json). Your machine will differ.
 
-| Operation | Median (ms) |
-|---|---|
-| AES-256-GCM encrypt (10 KB) | 0.008 |
-| AES-256-GCM decrypt (10 KB) | 0.003 |
-| RSA-OAEP-4096 wrap DEK | 0.103 |
-| RSA-OAEP-4096 unwrap DEK | 2.036 |
-| RSA-PSS-4096 sign (SHA-256) | 2.101 |
-| RSA-PSS-4096 verify | 0.089 |
-| HMAC-SHA-256 (audit entry) | 0.002 |
-| scrypt password hash (N=2^15) | 113.286 |
-| RSA-4096 keypair generation | 748.337 |
-| End-to-end upload (10 KB, 2 recipients) | 0.221 |
-| End-to-end retrieve (10 KB) | 2.137 |
+| Operation | RSA-4096 (ms) | Hybrid PQ (ms) |
+|---|---|---|
+| Keypair generation | 357.472 | 0.226 |
+| Wrap DEK | 0.081 | 0.091 |
+| Unwrap DEK | 2.655 | 0.071 |
+| Sign finding | 2.629 | 0.175 |
+| Verify finding | 0.113 | 0.141 |
+| End-to-end upload (10 KB, 2 recipients) | 0.231 | 0.191 |
+| End-to-end retrieve (10 KB) | 2.178 | 0.074 |
 
-Wrapping is cheap and unwrapping is about 20 times dearer, which suits one clinician sending to many readers.
+| Size | RSA-4096 | Hybrid PQ |
+|---|---|---|
+| Public key as stored (bytes) | 800 (PEM) | 6487 (hex JSON of 3,200 raw bytes) |
+| Wrapped DEK per recipient (bytes) | 512 | 1181 |
+| Signature (bytes) | 512 | 3373 |
+
+The hybrid suite is faster wherever RSA uses its private key (unwrap, sign, key generation) and slightly slower to wrap and verify. The cost is size: about 2.3 times more per wrapped key and 6.6 times more per signature. For a record shared with a handful of researchers that is a few kilobytes. AES-256-GCM, HMAC and scrypt are unchanged.
 
 ## How to run
 
@@ -126,6 +134,8 @@ pip install -r requirements.txt
 
 python -m pytest -q                                # tests
 python -m tests.test_scrcp /tmp/scrcp_test.db      # the 21-check runner
+SCRCP_SUITE=rsa4096-v1 python -m tests.test_scrcp /tmp/rsa.db   # same checks, legacy RSA suite
+python -m tests.benchmarks                         # both suites, writes results/benchmarks.json
 node --test tests/chain.test.mjs                   # browser demo logic
 
 python -m src.setup_demo data/scrcp.db             # alice, bob, carol
@@ -146,7 +156,8 @@ The project page is `docs/index.html`. It is one static file with self-hosted Ca
 - **Truncating the end of the log is not detected.** The chain checks each link, but nothing records where the log should end. Deleting the most recent rows leaves a chain that verifies. An external anchor, such as a signed tail hash, would fix this.
 - **The verifier stops at the first break.** It does not say whether later rows were touched.
 - **Patient uploads are not signed.** The GCM tag proves integrity, but not which clinician wrote the record. Only findings carry signatures.
-- **RSA is not post-quantum.** See the 2026 update.
+- **Hybrid wrap is my own construction.** It follows the shape of the X-Wing combiner (both secrets, the ML-KEM ciphertext and both X25519 keys go into the KDF), but it is not X-Wing and has not been reviewed by anyone else. The hybrid signature is a plain concatenation, not the IETF composite ML-DSA format.
+- **Existing RSA users are not rotated automatically.** They keep working on the legacy suite until they get a new hybrid key, and records already wrapped with RSA stay RSA-wrapped until re-encrypted. A rotation command is the next step.
 - **PSS salt length.** The CLI message says "salt=hash length", but the code uses `PSS.MAX_LENGTH`. Both are secure; the message is wrong.
 - **scrypt, not Argon2id.** Argon2id is the first choice of the OWASP password guidance. When this was built, scrypt was used to stay within the `cryptography` package. That package now ships Argon2id (checked in 51.0.0), so this is an easy upgrade.
 - **No network layer.** Everything runs locally on one SQLite file. A deployment would put TLS and real identity, such as institutional single sign-on, in front.
@@ -157,7 +168,7 @@ The project page is `docs/index.html`. It is one static file with self-hosted Ca
 
 Sources accessed 2 December 2026.
 
-1. **NIST post-quantum standards.** On 13 August 2024 NIST published FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), and urged administrators to start integrating them immediately. Here, RSA-OAEP-4096 wraps every data key and RSA-PSS signs every finding; both fall to a large quantum computer. The upgrade path is a hybrid key wrap (ML-KEM plus a classical scheme) and an ML-DSA signature beside RSA-PSS. AES-256-GCM, SHA-256, HMAC and scrypt can stay. Source: https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards
+1. **NIST post-quantum standards.** On 13 August 2024 NIST published FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), and urged administrators to start integrating them immediately. Here, RSA-OAEP-4096 wrapped every data key and RSA-PSS signed every finding; both fall to a large quantum computer. **Done in December 2026:** new keys use a hybrid ML-KEM-768 + X25519 key wrap and a hybrid ML-DSA-65 + Ed25519 signature. AES-256-GCM, SHA-256, HMAC and scrypt stay. Source: https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards
 2. **NCSC migration timeline.** The UK NCSC set three dates: discovery and a migration plan by 2028, highest-priority migrations by 2031, and full migration to post-quantum cryptography by 2035. For this platform, the key wrap and the signatures are the inventory. Source: https://www.ncsc.gov.uk/guidance/pqc-migration-timelines
 3. **NHS toolkit follows the CAF.** The NHS Data Security and Protection Toolkit changed in September 2024 for trusts, integrated care boards and arm's length bodies. It is now aligned with the NCSC Cyber Assessment Framework and judged on outcomes with evidence. Tests such as F16 and a verifiable audit chain are that kind of evidence. Source: https://digital.nhs.uk/cyber-and-data-security/guidance-and-resources/caf-aligned-dspt-guidance/audit-guides/for-organisations/cyber-assessment-framework-caf-aligned-data-security-and-protection-toolkit-dspt
 4. **Synnovis ransomware, 2024.** On 3 June 2024 Synnovis, a pathology provider to NHS organisations, was hit by ransomware. On 20 June the attackers published data files they had stolen. Per-record encryption with per-user keys answers the theft: a copied database here yields ciphertext only. It does not answer the outage, and it only holds while user passwords and the audit key stay safe. Source: https://www.england.nhs.uk/synnovis-cyber-incident/
@@ -165,10 +176,10 @@ Sources accessed 2 December 2026.
 ## Layout
 
 ```
-src/            platform code: crypto_utils, database, roles, auth, records, audit_log, platform, cli, gui
-tests/          test_scrcp.py (21 checks), test_audit_vector.py, chain.test.mjs, benchmarks.py
+src/            platform code: crypto_utils, crypto_suite, legacy_rsa, database, roles, auth, records, audit_log, platform, cli, gui
+tests/          test_scrcp.py (21 checks), test_suites.py, test_audit_vector.py, chain.test.mjs, benchmarks.py
 docs/           project page, chain.js, transcripts/, screenshots/, fonts/
-results/        summary.json
+results/        summary.json, benchmarks.json
 ```
 
 ## Licence

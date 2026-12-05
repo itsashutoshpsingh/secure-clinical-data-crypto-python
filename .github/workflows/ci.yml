@@ -15,3 +15,4 @@ jobs:
       - run: python -m pytest -q
       - run: python -m tests.test_scrcp /tmp/scrcp_test.db
       - run: node --test tests/chain.test.mjs
+      - run: SCRCP_SUITE=rsa4096-v1 python -m tests.test_scrcp /tmp/scrcp_rsa.db

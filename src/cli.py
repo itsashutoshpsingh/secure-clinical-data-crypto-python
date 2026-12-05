@@ -32,6 +32,7 @@ import getpass
 import sys
 from pathlib import Path
 
+from . import crypto_suite
 from .platform import Platform
 from .term import (
     bold, dim, primary, success, warn, danger, role,
@@ -132,7 +133,8 @@ def menu_researcher(plat: Platform, sess) -> None:
                             finding_title=title)
             if ok:
                 print(f"{tag_ok()}  published finding {bold(val)}")
-                print(dim("        signed RSA-PSS / SHA-256"))
+                print(dim("        signed "
+                          f"{crypto_suite.for_key(sess.private_key).sign_label}"))
             else:
                 _print_failure(val)
 
@@ -177,7 +179,7 @@ def menu_clinician(plat: Platform, sess) -> None:
                 print(f"{tag_ok()}  uploaded {bold(val)} encrypted under "
                       f"AES-256-GCM,")
                 print(dim(f"        DEK wrapped to {len(recips)+1} "
-                          f"recipient(s) using RSA-OAEP-4096"))
+                          "recipient(s), each in its own key suite"))
             else:
                 _print_failure(val)
 

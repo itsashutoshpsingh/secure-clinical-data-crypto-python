@@ -124,3 +124,24 @@ def test_mixed_suites_interoperate(tmp_path, monkeypatch):
                                            study_id="S1", finding_title="t")
         ok, msg = plat.records.verify_record(carol, fid)
         assert ok, msg
+
+
+def test_default_path_never_calls_rsa(tmp_path, monkeypatch):
+    """Run the unchanged 21-check suite on the default suite while counting every
+    call into legacy_rsa.py. The default path must never reach the RSA code."""
+    import sys
+
+    monkeypatch.delenv("SCRCP_SUITE", raising=False)
+    calls = []
+
+    def prof(frame, event, arg):
+        if event == "call" and frame.f_code.co_filename.endswith("legacy_rsa.py"):
+            calls.append(frame.f_code.co_name)
+
+    sys.setprofile(prof)
+    try:
+        rc = TestRunner(str(tmp_path / "trap.db")).run()
+    finally:
+        sys.setprofile(None)
+    assert rc == 0
+    assert calls == []

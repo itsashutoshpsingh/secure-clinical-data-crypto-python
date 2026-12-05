@@ -9,23 +9,23 @@
   "record_bytes": 10000,
   "shared": {
     "AES-256-GCM encrypt (10 KB)": {
+      "median_ms": 0.004,
+      "stdev_ms": 0.002,
+      "trials": 50
+    },
+    "AES-256-GCM decrypt (10 KB)": {
       "median_ms": 0.003,
       "stdev_ms": 0.0,
       "trials": 50
     },
-    "AES-256-GCM decrypt (10 KB)": {
-      "median_ms": 0.002,
-      "stdev_ms": 0.003,
-      "trials": 50
-    },
     "HMAC-SHA-256 (256-byte audit entry)": {
-      "median_ms": 0.003,
+      "median_ms": 0.004,
       "stdev_ms": 0.002,
       "trials": 200
     },
     "scrypt password hash (N=2^15)": {
-      "median_ms": 80.751,
-      "stdev_ms": 9.753,
+      "median_ms": 91.799,
+      "stdev_ms": 5.034,
       "trials": 10
     }
   },
@@ -36,38 +36,38 @@
       "sign": "RSA-PSS / SHA-256",
       "ops": {
         "keypair generation": {
-          "median_ms": 295.43,
-          "stdev_ms": 192.42,
+          "median_ms": 357.472,
+          "stdev_ms": 247.52,
           "trials": 5
         },
         "wrap DEK": {
-          "median_ms": 0.077,
-          "stdev_ms": 0.006,
+          "median_ms": 0.081,
+          "stdev_ms": 0.009,
           "trials": 50
         },
         "unwrap DEK": {
-          "median_ms": 2.605,
-          "stdev_ms": 0.497,
+          "median_ms": 2.655,
+          "stdev_ms": 0.55,
           "trials": 50
         },
         "sign finding": {
-          "median_ms": 2.034,
-          "stdev_ms": 0.515,
+          "median_ms": 2.629,
+          "stdev_ms": 0.371,
           "trials": 50
         },
         "verify finding": {
-          "median_ms": 0.088,
-          "stdev_ms": 0.008,
+          "median_ms": 0.113,
+          "stdev_ms": 0.014,
           "trials": 50
         },
         "end-to-end upload (10 KB, 2 recipients)": {
-          "median_ms": 0.163,
-          "stdev_ms": 0.101,
+          "median_ms": 0.231,
+          "stdev_ms": 0.016,
           "trials": 50
         },
         "end-to-end retrieve (10 KB)": {
-          "median_ms": 2.009,
-          "stdev_ms": 0.254,
+          "median_ms": 2.178,
+          "stdev_ms": 0.493,
           "trials": 50
         }
       },
@@ -83,38 +83,38 @@
       "sign": "ML-DSA-65 + Ed25519",
       "ops": {
         "keypair generation": {
-          "median_ms": 0.249,
-          "stdev_ms": 0.035,
+          "median_ms": 0.226,
+          "stdev_ms": 0.015,
           "trials": 50
         },
         "wrap DEK": {
-          "median_ms": 0.1,
-          "stdev_ms": 0.019,
+          "median_ms": 0.091,
+          "stdev_ms": 0.012,
           "trials": 50
         },
         "unwrap DEK": {
-          "median_ms": 0.078,
-          "stdev_ms": 0.009,
+          "median_ms": 0.071,
+          "stdev_ms": 0.007,
           "trials": 50
         },
         "sign finding": {
-          "median_ms": 0.228,
-          "stdev_ms": 0.193,
+          "median_ms": 0.175,
+          "stdev_ms": 0.126,
           "trials": 50
         },
         "verify finding": {
-          "median_ms": 0.152,
-          "stdev_ms": 0.014,
+          "median_ms": 0.141,
+          "stdev_ms": 0.006,
           "trials": 50
         },
         "end-to-end upload (10 KB, 2 recipients)": {
-          "median_ms": 0.205,
-          "stdev_ms": 0.026,
+          "median_ms": 0.191,
+          "stdev_ms": 0.01,
           "trials": 50
         },
         "end-to-end retrieve (10 KB)": {
-          "median_ms": 0.075,
-          "stdev_ms": 0.014,
+          "median_ms": 0.074,
+          "stdev_ms": 0.032,
           "trials": 50
         }
       },

@@ -10,8 +10,8 @@ Two suites exist:
 
     hybrid-pq-v1  ML-KEM-768 + X25519 key wrap, ML-DSA-65 + Ed25519 signatures.
                   The default for every new user.
-    rsa4096-v1    RSA-4096 OAEP key wrap, RSA-PSS signatures. The original
-                  design. Kept so that users and records created before the
+    rsa4096-v1    RSA-4096 OAEP key wrap, RSA-PSS signatures (legacy_rsa.py).
+                  The original design. Kept so that users and records created before the
                   migration still open, and selectable with
                   SCRCP_SUITE=rsa4096-v1 for comparison runs.
 
@@ -27,9 +27,8 @@ import os
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from cryptography.hazmat.primitives.asymmetric import rsa
-
 from . import crypto_utils as cu
+from . import legacy_rsa as lr
 
 DEFAULT_SUITE = "hybrid-pq-v1"
 
@@ -52,13 +51,13 @@ RSA4096 = Suite(
     name="rsa4096-v1",
     wrap_label="RSA-OAEP-4096",
     sign_label="RSA-PSS / SHA-256",
-    generate=cu.generate_rsa_keypair,
-    dump_public=cu.serialize_public_key,
-    seal_private=cu.encrypt_private_key_with_password,
-    wrap=cu.rsa_oaep_encrypt,
-    unwrap=cu.rsa_oaep_decrypt,
-    sign=cu.rsa_pss_sign,
-    verify=cu.rsa_pss_verify,
+    generate=lr.generate_rsa_keypair,
+    dump_public=lr.serialize_public_key,
+    seal_private=lr.encrypt_private_key_with_password,
+    wrap=lr.rsa_oaep_encrypt,
+    unwrap=lr.rsa_oaep_decrypt,
+    sign=lr.rsa_pss_sign,
+    verify=lr.rsa_pss_verify,
 )
 
 HYBRID_PQ = Suite(
@@ -89,7 +88,7 @@ def for_key(key: Any) -> Suite:
     """The suite a public or private key belongs to."""
     if isinstance(key, (cu.HybridPublicKey, cu.HybridPrivateKey)):
         return HYBRID_PQ
-    if isinstance(key, (rsa.RSAPublicKey, rsa.RSAPrivateKey)):
+    if lr.is_rsa_key(key):
         return RSA4096
     raise TypeError(f"No suite for key type {type(key).__name__}")
 
@@ -97,12 +96,12 @@ def for_key(key: Any) -> Suite:
 def load_public(blob: bytes) -> Any:
     """Public key from the users table, whichever suite wrote it."""
     if blob.lstrip().startswith(b"-----BEGIN"):
-        return cu.deserialize_public_key(blob)
+        return lr.deserialize_public_key(blob)
     return cu.deserialize_hybrid_public_key(blob)
 
 
 def open_private(blob: bytes, password: str) -> Any:
     """Decrypt a stored private key with the user's password."""
     if blob.lstrip().startswith(b"-----BEGIN"):
-        return cu.decrypt_private_key_with_password(blob, password)
+        return lr.decrypt_private_key_with_password(blob, password)
     return cu.open_hybrid_private_key(blob, password)

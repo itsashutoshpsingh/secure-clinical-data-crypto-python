@@ -60,7 +60,7 @@ The attacker can read and write the database. They must not learn plaintext, for
 | Encrypt records | AES-256-GCM, 12-byte nonce, metadata as AAD | Encryption and integrity in one step. The AAD binds a record to its study. AES is hardware-accelerated on most servers. |
 | Wrap data keys | Hybrid ML-KEM-768 + X25519. Both shared secrets go through HKDF-SHA-256, bound to the ML-KEM ciphertext and both X25519 keys, and the result wraps the DEK with AES-256-GCM | ML-KEM (FIPS 203) resists a quantum computer; X25519 covers the case where the young ML-KEM code or the scheme itself turns out flawed. Clinical data stays sensitive for decades, so a wrapped key stored today must survive "harvest now, decrypt later". |
 | Sign findings | Hybrid ML-DSA-65 + Ed25519 over SHA-256(ciphertext ‖ metadata), both required | ML-DSA (FIPS 204) is the NIST general-purpose post-quantum signature. Ed25519 beside it keeps classical security if ML-DSA is ever broken. Auditors verify without decrypting. |
-| Legacy suite | RSA-4096 OAEP (SHA-256) and RSA-PSS (SHA-256) | The original design, kept so keys and records made before the migration still work. `SCRCP_SUITE=rsa4096-v1` makes new users with it, for comparison runs. |
+| Legacy suite | RSA-4096 OAEP (SHA-256) and RSA-PSS (SHA-256), moved unchanged to `src/legacy_rsa.py` | The original design, kept so keys and records made before the migration still work. It is now the only file that uses a quantum-vulnerable algorithm on its own. `SCRCP_SUITE=rsa4096-v1` makes new users with it, for comparison runs. |
 | Crypto agility | `src/crypto_suite.py` picks the suite per key | Records hold one wrapped key per recipient, each in that recipient's suite, so users can move to the new suite one at a time. A third suite is one new entry. |
 | Store passwords | scrypt, N=2^15, r=8, p=1, 16-byte salt | Memory-hard, so GPU guessing is costly. The same password encrypts the user's private key at rest. |
 | Audit log | HMAC-SHA-256; each entry covers SHA-256 of the previous HMAC | A deleted or edited row breaks the chain. Cheaper than an RSA signature per entry. |
@@ -102,7 +102,7 @@ The 10 attack attempts are F2, F3, F8 to F14 and F15b.
 
 `SCRCP_SUITE=rsa4096-v1 python -m tests.test_scrcp /tmp/rsa.db` gives the same 21 of 21 on the original RSA suite.
 
-`python -m pytest -q` gives `16 passed`: the 21-check runner on each suite, two audit-chain vector tests, and 12 tests in `tests/test_suites.py` for the hybrid suite (wrap round trip and size, tamper of each part of the wrapped key, wrong recipient, both signature halves required, no private material in the public bundle, password-sealed private keys, and an RSA user and a hybrid user sharing records). `node --test tests/chain.test.mjs` gives 4 passing tests: the browser demo produces the same HMACs as the Python code, byte for byte, and breaks at the same entries.
+`python -m pytest -q` gives `17 passed`: the 21-check runner on each suite, two audit-chain vector tests, and 13 tests in `tests/test_suites.py` (wrap round trip and size, tamper of each part of the wrapped key, wrong recipient, both signature halves required, no private material in the public bundle, password-sealed private keys, an RSA user and a hybrid user sharing records, and a trap that counts every call into `src/legacy_rsa.py` while the 21 checks run on the default suite: 0 calls, where the same run on the RSA suite makes 43). `node --test tests/chain.test.mjs` gives 4 passing tests: the browser demo produces the same HMACs as the Python code, byte for byte, and breaks at the same entries.
 
 ### Benchmarks
 
@@ -110,13 +110,13 @@ Median of 50 trials (5 for RSA key generation), from `python -m tests.benchmarks
 
 | Operation | RSA-4096 (ms) | Hybrid PQ (ms) |
 |---|---|---|
-| Keypair generation | 295.430 | 0.249 |
-| Wrap DEK | 0.077 | 0.100 |
-| Unwrap DEK | 2.605 | 0.078 |
-| Sign finding | 2.034 | 0.228 |
-| Verify finding | 0.088 | 0.152 |
-| End-to-end upload (10 KB, 2 recipients) | 0.163 | 0.205 |
-| End-to-end retrieve (10 KB) | 2.009 | 0.075 |
+| Keypair generation | 357.472 | 0.226 |
+| Wrap DEK | 0.081 | 0.091 |
+| Unwrap DEK | 2.655 | 0.071 |
+| Sign finding | 2.629 | 0.175 |
+| Verify finding | 0.113 | 0.141 |
+| End-to-end upload (10 KB, 2 recipients) | 0.231 | 0.191 |
+| End-to-end retrieve (10 KB) | 2.178 | 0.074 |
 
 | Size | RSA-4096 | Hybrid PQ |
 |---|---|---|
@@ -176,7 +176,7 @@ Sources accessed 2 December 2026.
 ## Layout
 
 ```
-src/            platform code: crypto_utils, crypto_suite, database, roles, auth, records, audit_log, platform, cli, gui
+src/            platform code: crypto_utils, crypto_suite, legacy_rsa, database, roles, auth, records, audit_log, platform, cli, gui
 tests/          test_scrcp.py (21 checks), test_suites.py, test_audit_vector.py, chain.test.mjs, benchmarks.py
 docs/           project page, chain.js, transcripts/, screenshots/, fonts/
 results/        summary.json, benchmarks.json

@@ -14,12 +14,12 @@ Choices (the README explains why):
     AES-256-GCM            symmetric encryption (AEAD, authenticated)
     ML-KEM-768 + X25519    hybrid key wrapping (default since the PQC migration)
     ML-DSA-65 + Ed25519    hybrid digital signatures (default since the PQC migration)
-    RSA-4096 + OAEP-SHA256 key wrapping (legacy suite, still readable)
-    RSA-PSS + SHA-256      digital signatures (legacy suite, still verifiable)
     scrypt (N=2^15)        password hashing (memory-hard)
     HMAC-SHA-256           audit-log chaining
 
-Which of the two key suites a user gets is decided in crypto_suite.py.
+The original RSA-4096 OAEP/PSS code now lives in legacy_rsa.py, the only
+file in the platform that touches a quantum-vulnerable algorithm on its own.
+Which suite a user gets is decided in crypto_suite.py.
 """
 
 from __future__ import annotations
@@ -28,10 +28,9 @@ import json
 import os
 from dataclasses import dataclass
 
-from cryptography.hazmat.primitives import hashes, hmac, serialization
+from cryptography.hazmat.primitives import hashes, hmac
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa, mlkem, rsa, x25519
-from cryptography.hazmat.primitives.asymmetric import padding as asym_padding
+from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa, mlkem, x25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
@@ -46,10 +45,6 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 AES_KEY_BYTES   = 32
 GCM_NONCE_BYTES = 12
 
-# RSA-4096 with the standard public exponent. 4096 is conservative but
-# matches what most healthcare PKI deployments use.
-RSA_KEY_BITS         = 4096
-RSA_PUBLIC_EXPONENT  = 65537
 
 # scrypt parameters. N must be a power of 2.
 # N=2^15 gives ~32 MiB of memory per hash, which is the OWASP 2023
@@ -150,105 +145,6 @@ def aes_gcm_encrypt(key: bytes, plaintext: bytes,
 def aes_gcm_decrypt(key: bytes, env: AeadEnvelope) -> bytes:
     """Decrypt + verify. Raises InvalidTag if the data has been tampered with."""
     return AESGCM(key).decrypt(env.nonce, env.ciphertext, env.aad)
-
-
-# ---------------------------------------------------------------------------
-# RSA-4096: OAEP for key wrapping, PSS for signatures
-# ---------------------------------------------------------------------------
-
-def generate_rsa_keypair() -> rsa.RSAPrivateKey:
-    """Generate a fresh RSA-4096 keypair. Slow (~300ms) but one-off per user."""
-    return rsa.generate_private_key(
-        public_exponent=RSA_PUBLIC_EXPONENT,
-        key_size=RSA_KEY_BITS,
-    )
-
-
-def serialize_public_key(pub: rsa.RSAPublicKey) -> bytes:
-    """Public key -> PEM bytes (SubjectPublicKeyInfo format)."""
-    return pub.public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-    )
-
-
-def deserialize_public_key(pem: bytes) -> rsa.RSAPublicKey:
-    return serialization.load_pem_public_key(pem)
-
-
-def encrypt_private_key_with_password(priv: rsa.RSAPrivateKey,
-                                      password: str) -> bytes:
-    """Serialise the private key as encrypted PKCS#8 PEM.
-
-    The library uses PBES2/AES-256-CBC under the hood. Combined with the
-    user's scrypt-hashed login password, this means a database snapshot
-    leak still doesn't expose private keys.
-    """
-    return priv.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.BestAvailableEncryption(
-            password.encode("utf-8")),
-    )
-
-
-def decrypt_private_key_with_password(pem: bytes,
-                                      password: str) -> rsa.RSAPrivateKey:
-    return serialization.load_pem_private_key(pem,
-                                              password=password.encode("utf-8"))
-
-
-def rsa_oaep_encrypt(pub: rsa.RSAPublicKey, plaintext: bytes) -> bytes:
-    """RSA-OAEP wrap. Used for short payloads only -- specifically the 32-byte DEK."""
-    return pub.encrypt(
-        plaintext,
-        asym_padding.OAEP(
-            mgf=asym_padding.MGF1(algorithm=hashes.SHA256()),
-            algorithm=hashes.SHA256(),
-            label=None,
-        ),
-    )
-
-
-def rsa_oaep_decrypt(priv: rsa.RSAPrivateKey, ciphertext: bytes) -> bytes:
-    return priv.decrypt(
-        ciphertext,
-        asym_padding.OAEP(
-            mgf=asym_padding.MGF1(algorithm=hashes.SHA256()),
-            algorithm=hashes.SHA256(),
-            label=None,
-        ),
-    )
-
-
-def rsa_pss_sign(priv: rsa.RSAPrivateKey, message: bytes) -> bytes:
-    """RSA-PSS signature over SHA-256 of `message`. Salt length = hash length."""
-    return priv.sign(
-        message,
-        asym_padding.PSS(
-            mgf=asym_padding.MGF1(hashes.SHA256()),
-            salt_length=asym_padding.PSS.MAX_LENGTH,
-        ),
-        hashes.SHA256(),
-    )
-
-
-def rsa_pss_verify(pub: rsa.RSAPublicKey,
-                   signature: bytes, message: bytes) -> bool:
-    """Verify a PSS signature. Returns True/False, never raises."""
-    try:
-        pub.verify(
-            signature,
-            message,
-            asym_padding.PSS(
-                mgf=asym_padding.MGF1(hashes.SHA256()),
-                salt_length=asym_padding.PSS.MAX_LENGTH,
-            ),
-            hashes.SHA256(),
-        )
-        return True
-    except Exception:
-        return False
 
 
 # ---------------------------------------------------------------------------

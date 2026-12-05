@@ -9,11 +9,13 @@ Three things happen here:
 1. CLINICIAN UPLOADS PATIENT DATA
    Hybrid encryption: a fresh random 256-bit AES key (DEK) encrypts the
    data; the DEK is then wrapped to each authorised researcher's public
-   key with RSA-OAEP. Auditors are NEVER wrapped to.
+   key in that key's suite (hybrid ML-KEM-768 + X25519 by default, RSA-OAEP
+   for legacy keys). Auditors are NEVER wrapped to.
 
 2. RESEARCHER DECRYPTS + PUBLISHES A SIGNED FINDING
-   Decrypt their copy of the DEK, then decrypt the data. Findings get an
-   RSA-PSS signature so an auditor can verify origin without decrypting.
+   Decrypt their copy of the DEK, then decrypt the data. Findings get a
+   signature (ML-DSA-65 + Ed25519 by default, RSA-PSS for legacy keys) so
+   an auditor can verify origin without decrypting.
 
 3. AUDITOR VERIFIES SIGNATURES + INTEGRITY
    No decryption capability at all -- they only check signatures and the
@@ -28,6 +30,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 
+from . import crypto_suite
 from . import crypto_utils as cu
 from .audit_log import AuditLog
 from .auth import AuthService, Session
@@ -73,7 +76,8 @@ class RecordsService:
         # Hybrid encryption proper.
         # Step 1: fresh DEK.
         # Step 2: encrypt the data with AES-GCM, AAD = the metadata bytes.
-        # Step 3: wrap (encrypt) the DEK to each recipient with RSA-OAEP.
+        # Step 3: wrap (encrypt) the DEK to each recipient, in the suite of
+        #         that recipient's key.
         dek = cu.random_dek()
         env = cu.aes_gcm_encrypt(dek, plaintext, aad=aad)
         # Don't store the AAD inside the envelope blob -- the metadata column
@@ -94,7 +98,7 @@ class RecordsService:
                                   resource=r, outcome="failure",
                                   detail="recipient not found")
                 continue
-            wrapped[r] = cu.rsa_oaep_encrypt(pub, dek).hex()
+            wrapped[r] = crypto_suite.for_key(pub).wrap(pub, dek).hex()
 
         # Drop the DEK from this scope. (Python doesn't truly zero memory
         # but at least the variable goes away.)
@@ -149,7 +153,8 @@ class RecordsService:
                 "You are not an authorised recipient of this record")
 
         # Unwrap the DEK with our private key, then decrypt.
-        dek = cu.rsa_oaep_decrypt(sess.private_key, bytes.fromhex(my_wrap))
+        dek = crypto_suite.for_key(sess.private_key).unwrap(
+            sess.private_key, bytes.fromhex(my_wrap))
         env_dict = json.loads(bytes(rec["ciphertext_blob"]).decode("utf-8"))
         env = cu.AeadEnvelope.from_dict(env_dict)
         # Authoritative AAD is the metadata column. Reconstructing it here
@@ -203,14 +208,15 @@ class RecordsService:
                 pub = self.auth.get_public_key(r)
             except KeyError:
                 continue
-            wrapped[r] = cu.rsa_oaep_encrypt(pub, dek).hex()
+            wrapped[r] = crypto_suite.for_key(pub).wrap(pub, dek).hex()
         del dek
 
-        # ...plus an RSA-PSS signature so auditors can verify provenance
+        # ...plus a signature so auditors can verify provenance
         # without ever needing to decrypt.
         ct_blob = cu.canonical_json(env.to_dict())
         signed_payload = cu.sha256(ct_blob + aad)
-        signature = cu.rsa_pss_sign(sess.private_key, signed_payload)
+        signature = crypto_suite.for_key(sess.private_key).sign(
+            sess.private_key, signed_payload)
 
         self.db.insert_record(
             record_id=record_id,
@@ -263,12 +269,13 @@ class RecordsService:
 
         signed_payload = cu.sha256(
             bytes(rec["ciphertext_blob"]) + bytes(rec["metadata_json"]))
-        ok = cu.rsa_pss_verify(pub, bytes(rec["signature"]), signed_payload)
+        suite = crypto_suite.for_key(pub)
+        ok = suite.verify(pub, bytes(rec["signature"]), signed_payload)
 
         outcome = "success" if ok else "failure"
         self.audit.record(actor_id=sess.user_id, action="verify_record",
                           resource=record_id, outcome=outcome,
                           detail=f"signer={signer_id}")
         if ok:
-            return True, f"Signature valid. Signed by '{signer_id}' (RSA-PSS / SHA-256)"
+            return True, f"Signature valid. Signed by '{signer_id}' ({suite.sign_label})"
         return False, "Signature INVALID -- record may be forged or tampered with"

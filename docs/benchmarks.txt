@@ -1,0 +1,23 @@
+SCRCP benchmarks, median of 50 trials unless noted. Python 3.13.18, cryptography 51.0.0, OpenSSL 4.1.1 1 Dec 2026
+
+  operation                                    RSA-4096 (ms)   hybrid PQ (ms)
+  ------------------------------------------  --------------  ---------------
+  keypair generation                                 295.430            0.249
+  wrap DEK                                             0.077            0.100
+  unwrap DEK                                           2.605            0.078
+  sign finding                                         2.034            0.228
+  verify finding                                       0.088            0.152
+  end-to-end upload (10 KB, 2 recipients)              0.163            0.205
+  end-to-end retrieve (10 KB)                          2.009            0.075
+
+  size                                              RSA-4096        hybrid PQ
+  ------------------------------------------  --------------  ---------------
+  public key stored (bytes)                              800             6487
+  wrapped DEK per recipient (bytes)                      512             1181
+  signature (bytes)                                      512             3373
+
+  shared (same in both suites)
+  AES-256-GCM encrypt (10 KB)                          0.003
+  AES-256-GCM decrypt (10 KB)                          0.002
+  HMAC-SHA-256 (256-byte audit entry)                  0.003
+  scrypt password hash (N=2^15)                       80.751

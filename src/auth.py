@@ -2,12 +2,13 @@
 auth.py
 =======
 
-Login and per-user RSA keypair management.
+Login and per-user keypair management.
 
 Each user has:
     - a password, stored ONLY as a salted scrypt digest
-    - an RSA-4096 keypair where the private key is encrypted at rest
-      using the password as the unwrap key
+    - a keypair from the active crypto suite (hybrid ML-KEM/ML-DSA by
+      default, see crypto_suite.py) where the private key is encrypted
+      at rest using the password as the unwrap key
 
 A successful login decrypts the private key into RAM for the duration of
 the session. The Session object holds it; closing the session drops the
@@ -20,8 +21,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from cryptography.hazmat.primitives.asymmetric import rsa
+from typing import Any
 
+from . import crypto_suite
 from . import crypto_utils as cu
 from .audit_log import AuditLog
 from .database import Database
@@ -33,8 +35,8 @@ class Session:
     """An authenticated session. Holds the unwrapped private key."""
     user_id: str
     role: str
-    private_key: rsa.RSAPrivateKey
-    public_key: rsa.RSAPublicKey
+    private_key: Any   # HybridPrivateKey or RSAPrivateKey; see crypto_suite
+    public_key: Any
     started_at: str
 
     def __repr__(self) -> str:
@@ -63,11 +65,12 @@ class AuthService:
         # Password: salt + scrypt digest. We never store the password itself.
         pw_salt, pw_digest = cu.hash_password(password)
 
-        # Generate an RSA-4096 keypair, encrypt the private key with the
-        # user's login password.
-        priv = cu.generate_rsa_keypair()
-        pub_pem = cu.serialize_public_key(priv.public_key())
-        wrapped_priv_pem = cu.encrypt_private_key_with_password(priv, password)
+        # Generate a keypair in the active suite, encrypt the private key
+        # with the user's login password.
+        suite = crypto_suite.active()
+        priv = suite.generate()
+        pub_pem = suite.dump_public(priv.public_key())
+        wrapped_priv_pem = suite.seal_private(priv, password)
 
         self.db.create_user(
             user_id=user_id, role=role,
@@ -77,7 +80,7 @@ class AuthService:
         )
         self.audit.record(actor_id="system", action="create_user",
                           resource=user_id, outcome="success",
-                          detail=f"role={role}")
+                          detail=f"role={role} suite={suite.name}")
 
     # ----- login ----------------------------------------------------------
 
@@ -104,7 +107,7 @@ class AuthService:
 
         # Password was right -- now decrypt the private key with it.
         try:
-            priv = cu.decrypt_private_key_with_password(
+            priv = crypto_suite.open_private(
                 bytes(user["wrapped_priv_pem"]), password)
         except Exception:
             # Should not happen if the password verified, but defensive.
@@ -124,9 +127,9 @@ class AuthService:
 
     # ----- public-key directory ------------------------------------------
 
-    def get_public_key(self, user_id: str) -> rsa.RSAPublicKey:
+    def get_public_key(self, user_id: str) -> Any:
         """Look up another user's public key (for wrapping a DEK to them)."""
         user = self.db.get_user(user_id)
         if user is None:
             raise KeyError(f"No such user: {user_id}")
-        return cu.deserialize_public_key(bytes(user["public_pem"]))
+        return crypto_suite.load_public(bytes(user["public_pem"]))

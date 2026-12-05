@@ -12,10 +12,14 @@ own primitives -- that is rule #1 of applied crypto and I am not breaking it.
 
 Choices (the README explains why):
     AES-256-GCM            symmetric encryption (AEAD, authenticated)
-    RSA-4096 + OAEP-SHA256 key wrapping
-    RSA-PSS + SHA-256      digital signatures
+    ML-KEM-768 + X25519    hybrid key wrapping (default since the PQC migration)
+    ML-DSA-65 + Ed25519    hybrid digital signatures (default since the PQC migration)
+    RSA-4096 + OAEP-SHA256 key wrapping (legacy suite, still readable)
+    RSA-PSS + SHA-256      digital signatures (legacy suite, still verifiable)
     scrypt (N=2^15)        password hashing (memory-hard)
     HMAC-SHA-256           audit-log chaining
+
+Which of the two key suites a user gets is decided in crypto_suite.py.
 """
 
 from __future__ import annotations
@@ -25,8 +29,11 @@ import os
 from dataclasses import dataclass
 
 from cryptography.hazmat.primitives import hashes, hmac, serialization
-from cryptography.hazmat.primitives.asymmetric import rsa, padding as asym_padding
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa, mlkem, rsa, x25519
+from cryptography.hazmat.primitives.asymmetric import padding as asym_padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 
@@ -241,6 +248,185 @@ def rsa_pss_verify(pub: rsa.RSAPublicKey,
         )
         return True
     except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Post-quantum hybrid: ML-KEM-768 + X25519 key wrap, ML-DSA-65 + Ed25519 sign
+# ---------------------------------------------------------------------------
+#
+# FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA), via the `cryptography` package
+# (51.0.0 ships them in its bundled OpenSSL). Each half is paired with a
+# classical scheme, so the result stays secure unless BOTH halves are broken:
+# a flaw found in the young PQ code does not leave the data worse off than
+# before, and a quantum computer that breaks X25519/Ed25519 does not either.
+
+HYBRID_KEM_LABEL = b"SCRCP hybrid wrap v1: ML-KEM-768 + X25519"
+HYBRID_SIG_CONTEXT = b"SCRCP finding v1"
+HYBRID_WRAP_VERSION = b"\x01"
+MLKEM768_CT_BYTES = 1088
+X25519_BYTES = 32
+MLDSA65_SIG_BYTES = 3309
+ED25519_SIG_BYTES = 64
+
+
+@dataclass(frozen=True)
+class HybridPublicKey:
+    """The four public halves a hybrid user publishes."""
+    mlkem: mlkem.MLKEM768PublicKey
+    x25519: x25519.X25519PublicKey
+    mldsa: mldsa.MLDSA65PublicKey
+    ed25519: ed25519.Ed25519PublicKey
+
+    def public_numbers(self) -> dict[str, bytes]:
+        """The raw public values. Same method name as on RSAPublicKey, so
+        code written against the RSA key API keeps working."""
+        return {
+            "mlkem768": self.mlkem.public_bytes_raw(),
+            "x25519": self.x25519.public_bytes_raw(),
+            "mldsa65": self.mldsa.public_bytes_raw(),
+            "ed25519": self.ed25519.public_bytes_raw(),
+        }
+
+
+@dataclass(frozen=True)
+class HybridPrivateKey:
+    mlkem: mlkem.MLKEM768PrivateKey
+    x25519: x25519.X25519PrivateKey
+    mldsa: mldsa.MLDSA65PrivateKey
+    ed25519: ed25519.Ed25519PrivateKey
+
+    def public_key(self) -> HybridPublicKey:
+        return HybridPublicKey(self.mlkem.public_key(), self.x25519.public_key(),
+                               self.mldsa.public_key(), self.ed25519.public_key())
+
+    def __repr__(self) -> str:
+        return "<HybridPrivateKey (redacted)>"
+
+
+def generate_hybrid_keypair() -> HybridPrivateKey:
+    return HybridPrivateKey(
+        mlkem.MLKEM768PrivateKey.generate(),
+        x25519.X25519PrivateKey.generate(),
+        mldsa.MLDSA65PrivateKey.generate(),
+        ed25519.Ed25519PrivateKey.generate(),
+    )
+
+
+def serialize_hybrid_public_key(pub: HybridPublicKey) -> bytes:
+    return canonical_json({"format": "scrcp-hybrid-public-v1",
+                           **{k: v.hex() for k, v in pub.public_numbers().items()}})
+
+
+def deserialize_hybrid_public_key(blob: bytes) -> HybridPublicKey:
+    d = json.loads(blob.decode("utf-8"))
+    if d.get("format") != "scrcp-hybrid-public-v1":
+        raise ValueError("not a hybrid public key")
+    return HybridPublicKey(
+        mlkem.MLKEM768PublicKey.from_public_bytes(bytes.fromhex(d["mlkem768"])),
+        x25519.X25519PublicKey.from_public_bytes(bytes.fromhex(d["x25519"])),
+        mldsa.MLDSA65PublicKey.from_public_bytes(bytes.fromhex(d["mldsa65"])),
+        ed25519.Ed25519PublicKey.from_public_bytes(bytes.fromhex(d["ed25519"])),
+    )
+
+
+def _password_key(password: str, salt: bytes) -> bytes:
+    return Scrypt(salt=salt, length=AES_KEY_BYTES, n=SCRYPT_N, r=SCRYPT_R,
+                  p=SCRYPT_P).derive(password.encode("utf-8"))
+
+
+def seal_hybrid_private_key(priv: HybridPrivateKey, password: str) -> bytes:
+    """Encrypt the four private seeds at rest: scrypt(password) -> AES-256-GCM."""
+    seeds = canonical_json({
+        "mlkem768": priv.mlkem.private_bytes_raw().hex(),
+        "x25519": priv.x25519.private_bytes_raw().hex(),
+        "mldsa65": priv.mldsa.private_bytes_raw().hex(),
+        "ed25519": priv.ed25519.private_bytes_raw().hex(),
+    })
+    salt = os.urandom(SCRYPT_SALT_BYTES)
+    env = aes_gcm_encrypt(_password_key(password, salt), seeds,
+                          aad=b"scrcp-hybrid-private-v1")
+    return canonical_json({"format": "scrcp-hybrid-private-v1", "kdf": "scrypt",
+                           "salt": salt.hex(), "nonce": env.nonce.hex(),
+                           "ciphertext": env.ciphertext.hex()})
+
+
+def open_hybrid_private_key(blob: bytes, password: str) -> HybridPrivateKey:
+    d = json.loads(blob.decode("utf-8"))
+    if d.get("format") != "scrcp-hybrid-private-v1":
+        raise ValueError("not a hybrid private key")
+    env = AeadEnvelope(bytes.fromhex(d["nonce"]), bytes.fromhex(d["ciphertext"]),
+                       b"scrcp-hybrid-private-v1")
+    seeds = json.loads(aes_gcm_decrypt(_password_key(password, bytes.fromhex(d["salt"])), env))
+    return HybridPrivateKey(
+        mlkem.MLKEM768PrivateKey.from_seed_bytes(bytes.fromhex(seeds["mlkem768"])),
+        x25519.X25519PrivateKey.from_private_bytes(bytes.fromhex(seeds["x25519"])),
+        mldsa.MLDSA65PrivateKey.from_seed_bytes(bytes.fromhex(seeds["mldsa65"])),
+        ed25519.Ed25519PrivateKey.from_private_bytes(bytes.fromhex(seeds["ed25519"])),
+    )
+
+
+def _hybrid_kek(ss_mlkem: bytes, ss_x25519: bytes, ct_mlkem: bytes,
+                eph_pub: bytes, recipient_x25519: bytes) -> bytes:
+    """Combine both shared secrets into one key-encryption key.
+
+    Both secrets go into HKDF, and the info string binds the ML-KEM
+    ciphertext and both X25519 public keys, in the spirit of the X-Wing
+    combiner. An attacker has to recover both secrets to get the KEK.
+    """
+    return HKDF(algorithm=hashes.SHA256(), length=AES_KEY_BYTES, salt=None,
+                info=HYBRID_KEM_LABEL + ct_mlkem + eph_pub + recipient_x25519
+                ).derive(ss_mlkem + ss_x25519)
+
+
+def hybrid_wrap(pub: HybridPublicKey, dek: bytes) -> bytes:
+    """Wrap a DEK to a hybrid public key.
+
+    Layout: version(1) | ML-KEM ciphertext(1088) | ephemeral X25519(32)
+            | GCM nonce(12) | AES-GCM(DEK)(32+16)  = 1181 bytes for a 32-byte DEK.
+    """
+    ss_m, ct_m = pub.mlkem.encapsulate()
+    eph = x25519.X25519PrivateKey.generate()
+    eph_pub = eph.public_key().public_bytes_raw()
+    ss_x = eph.exchange(pub.x25519)
+    kek = _hybrid_kek(ss_m, ss_x, ct_m, eph_pub, pub.x25519.public_bytes_raw())
+    env = aes_gcm_encrypt(kek, dek, aad=HYBRID_KEM_LABEL)
+    return HYBRID_WRAP_VERSION + ct_m + eph_pub + env.nonce + env.ciphertext
+
+
+def hybrid_unwrap(priv: HybridPrivateKey, blob: bytes) -> bytes:
+    """Unwrap. Raises InvalidTag if the blob or either half was tampered with."""
+    if blob[:1] != HYBRID_WRAP_VERSION:
+        raise ValueError("unknown hybrid wrap version")
+    i = 1
+    ct_m = blob[i:i + MLKEM768_CT_BYTES]
+    i += MLKEM768_CT_BYTES
+    eph_pub = blob[i:i + X25519_BYTES]
+    i += X25519_BYTES
+    nonce = blob[i:i + GCM_NONCE_BYTES]
+    i += GCM_NONCE_BYTES
+    ss_m = priv.mlkem.decapsulate(ct_m)
+    ss_x = priv.x25519.exchange(x25519.X25519PublicKey.from_public_bytes(eph_pub))
+    kek = _hybrid_kek(ss_m, ss_x, ct_m, eph_pub,
+                      priv.x25519.public_key().public_bytes_raw())
+    return aes_gcm_decrypt(kek, AeadEnvelope(nonce, blob[i:], HYBRID_KEM_LABEL))
+
+
+def hybrid_sign(priv: HybridPrivateKey, message: bytes) -> bytes:
+    """ML-DSA-65 signature followed by an Ed25519 signature over the same message."""
+    return (priv.mldsa.sign(message, HYBRID_SIG_CONTEXT)
+            + priv.ed25519.sign(HYBRID_SIG_CONTEXT + message))
+
+
+def hybrid_verify(pub: HybridPublicKey, signature: bytes, message: bytes) -> bool:
+    """Valid only if BOTH signatures verify. Returns True/False, never raises."""
+    if len(signature) != MLDSA65_SIG_BYTES + ED25519_SIG_BYTES:
+        return False
+    try:
+        pub.mldsa.verify(signature[:MLDSA65_SIG_BYTES], message, HYBRID_SIG_CONTEXT)
+        pub.ed25519.verify(signature[MLDSA65_SIG_BYTES:], HYBRID_SIG_CONTEXT + message)
+        return True
+    except InvalidSignature:
         return False
 
 

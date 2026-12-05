@@ -117,7 +117,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
       <figure>
         <svg viewBox="0 0 960 640" role="img" aria-labelledby="svg-t svg-d">
           <title id="svg-t">SCRCP architecture</title>
-          <desc id="svg-d">The clinician encrypts each record with a fresh AES-256-GCM key and wraps that key with RSA-OAEP-4096 to each recipient. The researcher unwraps their copy, decrypts, and signs findings with RSA-PSS. The auditor verifies signatures and the HMAC-chained audit log, and has no wrapped key. The numbered list below gives the same steps as text.</desc>
+          <desc id="svg-d">The clinician encrypts each record with a fresh AES-256-GCM key and wraps that key with hybrid ML-KEM-768 + X25519 to each recipient. The researcher unwraps their copy, decrypts, and signs findings with hybrid ML-DSA-65 + Ed25519. The auditor verifies signatures and the HMAC-chained audit log, and has no wrapped key. The numbered list below gives the same steps as text.</desc>
           <defs>
             <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2D4842"/></marker>
             <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8A2E4F"/></marker>
@@ -138,27 +138,27 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
           <text class="t" x="62" y="113">AES-256-GCM encrypt record,</text>
           <text class="t" x="62" y="131">AAD = study metadata</text>
           <circle cx="44" cy="158" r="10" fill="#1A6B43"/><text class="n" x="44" y="162" text-anchor="middle">3</text>
-          <text class="t" x="62" y="163">Wrap DEK with RSA-OAEP-4096</text>
+          <text class="t" x="62" y="163">Wrap DEK: ML-KEM-768 + X25519</text>
           <text class="t" x="62" y="181">to each recipient's public key</text>
           <!-- researcher -->
           <rect x="335" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#1A6B43" stroke-width="2"/>
           <rect x="335" y="16" width="290" height="8" rx="4" fill="#1A6B43"/>
           <text class="tb" x="351" y="50">Researcher (alice)</text>
           <circle cx="359" cy="76" r="10" fill="#1A6B43"/><text class="n" x="359" y="80" text-anchor="middle">4</text>
-          <text class="t" x="377" y="81">Unwrap own DEK, RSA private key</text>
+          <text class="t" x="377" y="81">Unwrap own DEK, own private key</text>
           <circle cx="359" cy="108" r="10" fill="#1A6B43"/><text class="n" x="359" y="112" text-anchor="middle">5</text>
           <text class="t" x="377" y="113">GCM decrypt: tag covers</text>
           <text class="t" x="377" y="131">ciphertext and metadata</text>
           <circle cx="359" cy="158" r="10" fill="#1A6B43"/><text class="n" x="359" y="162" text-anchor="middle">6</text>
-          <text class="t" x="377" y="163">Sign finding: RSA-PSS over</text>
+          <text class="t" x="377" y="163">Sign: ML-DSA-65 + Ed25519 over</text>
           <text class="t" x="377" y="181">SHA-256(ciphertext ‖ metadata)</text>
           <!-- auditor -->
           <rect x="650" y="16" width="290" height="176" rx="10" fill="#FFFFFF" stroke="#8A2E4F" stroke-width="2"/>
           <rect x="650" y="16" width="290" height="8" rx="4" fill="#8A2E4F"/>
           <text class="tb" x="666" y="50">Auditor (carol)</text>
           <circle cx="674" cy="76" r="10" fill="#8A2E4F"/><text class="n" x="674" y="80" text-anchor="middle">7</text>
-          <text class="t" x="692" y="81">Verify PSS with signer's</text>
-          <text class="t" x="692" y="99">public key</text>
+          <text class="t" x="692" y="81">Verify both signatures with</text>
+          <text class="t" x="692" y="99">the signer's public keys</text>
           <circle cx="674" cy="126" r="10" fill="#8A2E4F"/><text class="n" x="674" y="130" text-anchor="middle">8</text>
           <text class="t" x="692" y="131">Walk the HMAC chain</text>
           <circle cx="674" cy="158" r="10" fill="#8A2E4F"/><text class="n" x="674" y="162" text-anchor="middle">✕</text>
@@ -184,16 +184,16 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
             <text class="t" x="52" y="362">ciphertext, nonce, tag</text>
             <text class="t" x="52" y="384">wrapped DEK per recipient</text>
             <text class="t" x="52" y="406">metadata_json (the AAD)</text>
-            <text class="t" x="52" y="428">PSS signature (findings)</text>
+            <text class="t" x="52" y="428">hybrid signature (findings)</text>
           </g>
           <g>
             <rect x="264" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#D9CFB8"/>
             <text class="ts" x="278" y="338">users</text>
             <text class="t" x="278" y="362">scrypt salt + digest</text>
             <text class="t" x="278" y="384">(N=2^15, r=8, p=1)</text>
-            <text class="t" x="278" y="406">RSA-4096 private key,</text>
-            <text class="t" x="278" y="428">encrypted with password</text>
-            <text class="t" x="278" y="450">public key (PEM)</text>
+            <text class="t" x="278" y="406">ML-KEM, X25519, ML-DSA, Ed25519</text>
+            <text class="t" x="278" y="428">private keys, password-sealed</text>
+            <text class="t" x="278" y="450">public keys</text>
           </g>
           <g>
             <rect x="490" y="312" width="214" height="170" rx="8" fill="#FFFFFF" stroke="#D9CFB8"/>
@@ -214,7 +214,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
           <!-- login strip -->
           <rect x="20" y="518" width="920" height="104" rx="12" fill="#FFFFFF" stroke="#D9CFB8"/>
           <text class="ts" x="38" y="548">Login</text>
-          <text class="t" x="38" y="572">scrypt checks the password, then the same password decrypts the user's RSA private key into memory for the session.</text>
+          <text class="t" x="38" y="572">scrypt checks the password, then the same password decrypts the user's private keys into memory for the session.</text>
           <text class="t" x="38" y="596">Unknown user and wrong password both run scrypt and both return "Invalid credentials" (tests F2, F3).</text>
         </svg>
         <figcaption>Every gate is doubled: role-based access control refuses first, and the missing key refuses second.</figcaption>
@@ -222,10 +222,10 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
       <ol class="steps">
         <li>The clinician makes a fresh 256-bit data key (DEK) for each record.</li>
         <li>The record is encrypted with AES-256-GCM. The study metadata is the additional authenticated data, so a record cannot be moved to another study unnoticed (test F13).</li>
-        <li>The DEK is wrapped with RSA-OAEP-4096 (SHA-256) to each named recipient and to the uploader. Never to an auditor.</li>
+        <li>The DEK is wrapped with hybrid ML-KEM-768 + X25519 to each named recipient and to the uploader, so recovering it needs both halves broken. Never to an auditor. Users created before the migration still get an RSA-OAEP-4096 wrap until their key is rotated.</li>
         <li>A researcher on the list unwraps their copy with their private key, which their password unlocked at login.</li>
         <li>GCM decryption fails on any change to the ciphertext or metadata (tests F12, F13).</li>
-        <li>A researcher signs a finding with RSA-PSS over SHA-256 of the ciphertext and metadata (tests F6, F14).</li>
+        <li>A researcher signs a finding with ML-DSA-65 and Ed25519 over SHA-256 of the ciphertext and metadata; both must verify (tests F6, F14).</li>
         <li>An auditor verifies that signature with the signer's public key (test F7).</li>
         <li>An auditor walks the HMAC-chained audit log; a deleted row breaks the chain (test F15).</li>
       </ol>
@@ -236,7 +236,7 @@ footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--i
 <section aria-labelledby="roles-h">
   <div class="wrap">
     <h2 id="roles-h">Four walkthroughs, from the real transcripts</h2>
-    <p class="sub">These are the command-line sessions recorded from the demo runner. Passwords are hidden, as the CLI hides them. <span class="tag g">OK</span> means the operation succeeded. <span class="tag b">DENY</span> and <span class="tag b">DETECT</span> mean the platform refused.</p>
+    <p class="sub">These are the command-line sessions recorded from the demo runner. Passwords are hidden, as the CLI hides them. <span class="tag g">OK</span> means the operation succeeded. <span class="tag b">DENY</span> and <span class="tag b">DETECT</span> mean the platform refused. They were recorded before the post-quantum migration, so they name the RSA suite; the flow is the same on the hybrid suite.</p>
     <div class="grid2">
       <article class="card">
         <h3>Clinician uploads</h3>
@@ -402,7 +402,7 @@ Password: ******************
       <article class="card">
         <h3>NIST post-quantum standards</h3>
         <p>On 13 August 2024 NIST published FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), and urged administrators to start integrating them immediately.</p>
-        <p>Here, RSA-OAEP-4096 wraps every data key and RSA-PSS signs every finding. Both fall to a large quantum computer. Clinical data stays sensitive for a long time, so wrapped keys stored today are the real risk. The upgrade path: wrap each DEK with a hybrid of ML-KEM and a classical scheme, and add an ML-DSA signature beside RSA-PSS. AES-256-GCM, SHA-256, HMAC and scrypt can stay.</p>
+        <p>RSA-OAEP-4096 wrapped every data key and RSA-PSS signed every finding. Both fall to a large quantum computer, and clinical data stays sensitive for decades, so wrapped keys stored today were the real risk.</p><p><strong>Done in December 2026.</strong> New keys use a hybrid ML-KEM-768 + X25519 key wrap and a hybrid ML-DSA-65 + Ed25519 signature, behind a swappable suite layer. The unchanged 21-check suite passes on both the hybrid suite and the old RSA suite, and old RSA users can still open their records. A wrapped key grows from 512 to 1,181 bytes and a signature from 512 to 3,373 bytes; unwrapping and signing got faster. The inventory was made with <a href="https://github.com/itsashutoshpsingh/qready">qready</a>.</p>
         <p class="src">Source: <a href="https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards">NIST news release, 13 August 2024</a></p>
       </article>
       <article class="card">

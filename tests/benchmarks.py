@@ -2,133 +2,135 @@
 benchmarks.py
 =============
 
-Measure wall-clock cost of each cryptographic primitive used in SCRCP.
-Numbers feed the benchmark table in the README.
+Measure wall-clock cost and sizes of each cryptographic operation in SCRCP,
+for both key suites (legacy RSA-4096 and hybrid ML-KEM/ML-DSA).
 
     python -m tests.benchmarks
+
+Writes docs/benchmarks.txt (readable) and results/benchmarks.json (the
+numbers the README quotes).
 
 Methodology:
     - Each operation runs once as a warm-up, then 50 timed trials.
     - Median is reported (more stable than mean against scheduling jitter).
-    - RSA keypair generation uses fewer trials because it dominates time.
+    - Keypair generation and scrypt use fewer trials because they are slow.
     - 10 KB record size is realistic for a single patient summary.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import platform
 import statistics
 import sys
 import time
 from pathlib import Path
 
+import cryptography
+from cryptography.hazmat.backends.openssl import backend
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from src import crypto_suite                               # noqa: E402
 from src import crypto_utils as cu                         # noqa: E402
 
-OUT = ROOT / "docs" / "benchmarks.txt"
-OUT.parent.mkdir(parents=True, exist_ok=True)
+OUT_TXT = ROOT / "docs" / "benchmarks.txt"
+OUT_JSON = ROOT / "results" / "benchmarks.json"
 
 TRIALS = 50
 RECORD_BYTES = 10_000
 
 
-def _bench(label, fn, n=TRIALS):
+def _bench(fn, n=TRIALS):
     fn()  # warm up
     samples = []
     for _ in range(n):
         t = time.perf_counter()
         fn()
         samples.append((time.perf_counter() - t) * 1000.0)
-    return label, statistics.median(samples), statistics.stdev(samples)
+    return {"median_ms": round(statistics.median(samples), 3),
+            "stdev_ms": round(statistics.stdev(samples), 3), "trials": n}
+
+
+def bench_suite(suite: crypto_suite.Suite, pt: bytes, aad: bytes) -> dict:
+    priv = suite.generate()
+    pub = priv.public_key()
+    dek = cu.random_dek()
+    wrapped = suite.wrap(pub, dek)
+    msg = cu.sha256(pt + aad)
+    sig = suite.sign(priv, msg)
+    env = cu.aes_gcm_encrypt(dek, pt, aad)
+
+    def upload():
+        d = cu.random_dek()
+        cu.aes_gcm_encrypt(d, pt, aad)
+        suite.wrap(pub, d)
+        suite.wrap(pub, d)
+
+    def retrieve():
+        cu.aes_gcm_decrypt(suite.unwrap(priv, wrapped), env)
+
+    ops = {
+        "keypair generation": _bench(suite.generate, n=5 if suite is crypto_suite.RSA4096 else 50),
+        "wrap DEK": _bench(lambda: suite.wrap(pub, dek)),
+        "unwrap DEK": _bench(lambda: suite.unwrap(priv, wrapped)),
+        "sign finding": _bench(lambda: suite.sign(priv, msg)),
+        "verify finding": _bench(lambda: suite.verify(pub, sig, msg)),
+        "end-to-end upload (10 KB, 2 recipients)": _bench(upload),
+        "end-to-end retrieve (10 KB)": _bench(retrieve),
+    }
+    sizes = {
+        "public key stored (bytes)": len(suite.dump_public(pub)),
+        "wrapped DEK per recipient (bytes)": len(wrapped),
+        "signature (bytes)": len(sig),
+    }
+    return {"suite": suite.name, "wrap": suite.wrap_label, "sign": suite.sign_label,
+            "ops": ops, "sizes": sizes}
 
 
 def main() -> int:
-    print(f"SCRCP cryptographic benchmarks  -  {TRIALS} trials each")
-    print(f"Record size: {RECORD_BYTES} bytes")
-    print(f"Python: {sys.version.split()[0]}")
-    print("=" * 72)
-
-    results = []
-
-    key = cu.random_dek()
     pt = os.urandom(RECORD_BYTES)
     aad = b"study=STUDY-001|class=Art9"
-
-    # AES-GCM
-    results.append(_bench("AES-256-GCM encrypt (10 KB)",
-                          lambda: cu.aes_gcm_encrypt(key, pt, aad)))
+    key = cu.random_dek()
     env = cu.aes_gcm_encrypt(key, pt, aad)
-    results.append(_bench("AES-256-GCM decrypt (10 KB)",
-                          lambda: cu.aes_gcm_decrypt(key, env)))
+    shared = {
+        "AES-256-GCM encrypt (10 KB)": _bench(lambda: cu.aes_gcm_encrypt(key, pt, aad)),
+        "AES-256-GCM decrypt (10 KB)": _bench(lambda: cu.aes_gcm_decrypt(key, env)),
+        "HMAC-SHA-256 (256-byte audit entry)": _bench(
+            lambda: cu.hmac_sha256(os.urandom(32), os.urandom(256)), n=200),
+        "scrypt password hash (N=2^15)": _bench(lambda: cu.hash_password("Pw#2026"), n=10),
+    }
+    suites = [bench_suite(s, pt, aad) for s in (crypto_suite.RSA4096, crypto_suite.HYBRID_PQ)]
+    out = {
+        "machine": {"python": sys.version.split()[0], "cryptography": cryptography.__version__,
+                    "openssl": backend.openssl_version_text(), "cpu": platform.processor() or platform.machine(),
+                    "system": platform.platform()},
+        "record_bytes": RECORD_BYTES,
+        "shared": shared,
+        "suites": suites,
+    }
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    OUT_JSON.write_text(json.dumps(out, indent=2) + "\n")
 
-    # RSA-OAEP
-    priv = cu.generate_rsa_keypair()
-    pub = priv.public_key()
-    results.append(_bench("RSA-OAEP-4096 wrap DEK",
-                          lambda: cu.rsa_oaep_encrypt(pub, key)))
-    wrapped = cu.rsa_oaep_encrypt(pub, key)
-    results.append(_bench("RSA-OAEP-4096 unwrap DEK",
-                          lambda: cu.rsa_oaep_decrypt(priv, wrapped)))
-
-    # RSA-PSS
-    msg = cu.sha256(pt + aad)
-    results.append(_bench("RSA-PSS-4096 sign (SHA-256)",
-                          lambda: cu.rsa_pss_sign(priv, msg)))
-    sig = cu.rsa_pss_sign(priv, msg)
-    results.append(_bench("RSA-PSS-4096 verify",
-                          lambda: cu.rsa_pss_verify(pub, sig, msg)))
-
-    # scrypt -- intentionally slow, fewer trials
-    results.append(_bench("scrypt password hash (N=2^15)",
-                          lambda: cu.hash_password("ResearcherPassword#2026"),
-                          n=10))
-
-    # HMAC
-    hmac_key = os.urandom(32)
-    hmac_data = os.urandom(256)
-    results.append(_bench("HMAC-SHA-256 (256-byte audit entry)",
-                          lambda: cu.hmac_sha256(hmac_key, hmac_data),
-                          n=200))
-
-    # Keypair gen
-    print("(generating 5 RSA-4096 keypairs ...)")
-    results.append(_bench("RSA-4096 keypair generation",
-                          lambda: cu.generate_rsa_keypair(),
-                          n=5))
-
-    # End-to-end ops
-    def upload():
-        d = cu.random_dek()
-        e = cu.aes_gcm_encrypt(d, pt, aad)
-        cu.rsa_oaep_encrypt(pub, d)
-        cu.rsa_oaep_encrypt(pub, d)
-    results.append(_bench("end-to-end upload (10 KB, 2 recipients)", upload))
-
-    d_fixed = cu.random_dek()
-    env_full = cu.aes_gcm_encrypt(d_fixed, pt, aad)
-    wrapped_d = cu.rsa_oaep_encrypt(pub, d_fixed)
-    def retrieve():
-        d2 = cu.rsa_oaep_decrypt(priv, wrapped_d)
-        cu.aes_gcm_decrypt(d2, env_full)
-    results.append(_bench("end-to-end retrieve (10 KB)", retrieve))
-
-    # Output
-    lines = [
-        f"SCRCP cryptographic benchmarks  -  {TRIALS} trials each "
-        f"(median values; smaller is faster)",
-        f"Record size: {RECORD_BYTES} bytes  -  Python: {sys.version.split()[0]}",
-        "",
-        f"  {'operation':<48}  {'median (ms)':>12}  {'std dev':>10}",
-        f"  {'-'*48}  {'-'*12}  {'-'*10}",
-    ]
-    for label, median, std in results:
-        lines.append(f"  {label:<48}  {median:>12.3f}  {std:>10.3f}")
+    rsa, pq = suites
+    lines = [f"SCRCP benchmarks, median of {TRIALS} trials unless noted. "
+             f"Python {out['machine']['python']}, cryptography {out['machine']['cryptography']}, "
+             f"{out['machine']['openssl']}", "",
+             f"  {'operation':<42}  {'RSA-4096 (ms)':>14}  {'hybrid PQ (ms)':>15}",
+             f"  {'-'*42}  {'-'*14}  {'-'*15}"]
+    for op in rsa["ops"]:
+        lines.append(f"  {op:<42}  {rsa['ops'][op]['median_ms']:>14.3f}  {pq['ops'][op]['median_ms']:>15.3f}")
+    lines += ["", f"  {'size':<42}  {'RSA-4096':>14}  {'hybrid PQ':>15}", f"  {'-'*42}  {'-'*14}  {'-'*15}"]
+    for k in rsa["sizes"]:
+        lines.append(f"  {k:<42}  {rsa['sizes'][k]:>14}  {pq['sizes'][k]:>15}")
+    lines += ["", "  shared (same in both suites)"]
+    for k, v in shared.items():
+        lines.append(f"  {k:<42}  {v['median_ms']:>14.3f}")
     text = "\n".join(lines) + "\n"
-    OUT.write_text(text)
+    OUT_TXT.write_text(text)
     print(text)
-    print(f"benchmarks written to {OUT}")
     return 0
 
 

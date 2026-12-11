@@ -16,7 +16,7 @@ SCRCP functional + security test suite
 [ PASS ] F11 non-recipient researcher cannot decrypt  -- raised PermissionError: You are not an authorised recipient of this record
 [ PASS ] F12 GCM detects ciphertext tamper  -- raised InvalidTag: 
 [ PASS ] F13 GCM detects metadata (AAD) tamper  -- raised InvalidTag: 
-[ PASS ] F14 PSS detects finding tamper  -- Signature INVALID — record may be forged or tampered with
+[ PASS ] F14 PSS detects finding tamper  -- Signature INVALID -- record may be forged or tampered with
 [ PASS ] F15a audit chain valid before tamper  -- Audit log OK (18 entries verified)
 [ PASS ] F15b chain detects deletion  -- Chain broken at seq=4 (action=create_user)
 [ PASS ] F16 no plaintext PHI in DB file  -- (searched the entire DB file for the patient string)
